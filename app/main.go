@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"os/signal"
 	"syscall"
@@ -10,6 +11,7 @@ import (
 	_ "github.com/golang-migrate/migrate/source/file"
 	"github.com/riyadennis/identity-server/app/server"
 
+	"github.com/riyadennis/identity-server/business"
 	"github.com/riyadennis/identity-server/business/store"
 	"github.com/riyadennis/identity-server/foundation"
 )
@@ -21,6 +23,13 @@ func main() {
 	st, auth, err := store.SetUpMYSQL(logger)
 	if err != nil {
 		logger.Fatalf("database setUp failed %v", err)
+	}
+
+	// create the first admin from ADMIN_EMAIL / ADMIN_PASSWORD if it doesn't exist yet.
+	_, err = business.NewHelper(st, auth, logger).BootstrapAdmin(context.Background(),
+		os.Getenv("ADMIN_EMAIL"), os.Getenv("ADMIN_PASSWORD"))
+	if err != nil {
+		logger.Errorf("admin bootstrap failed: %v", err)
 	}
 
 	newServer, err := server.NewServer(logger, os.Getenv("REST_PORT"))

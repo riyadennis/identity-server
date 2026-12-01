@@ -4,7 +4,7 @@ import (
 	"errors"
 	"os"
 	"regexp"
-	"time"
+	"strings"
 
 	"github.com/golang-jwt/jwt/v5"
 
@@ -24,6 +24,9 @@ var (
 	errInvalidToken       = errors.New("invalid token")
 	errTokenKeyNotFound   = errors.New("key to validate token not found")
 	errInvalidTokenMethod = errors.New("invalid token method")
+	errInvalidAudience    = errors.New("invalid token audience")
+	errMissingSubject     = errors.New("token has no subject")
+	errInvalidRole        = errors.New("invalid role in token")
 )
 
 const (
@@ -65,21 +68,31 @@ func ValidateEmail(email string) error {
 	return nil
 }
 
-func ValidateToken(token string, tc *store.TokenConfig) (*jwt.RegisteredClaims, error) {
+// ValidateToken checks an "Authorization: Bearer <jwt>" header value and returns the token's claims.
+// It verifies the RS256 signature, expiry, issuer, audience (when configured), subject and role.
+func ValidateToken(token string, tc *store.TokenConfig) (*store.Claims, error) {
 	if token == "" {
 		return nil, errMissingToken
 	}
 
-	if token[len(BearerSchema):] == "" {
+	if len(token) < len(BearerSchema) || !strings.EqualFold(token[:len(BearerSchema)], BearerSchema) {
 		return nil, errMissingBearerToken
 	}
-	claims := &jwt.RegisteredClaims{
-		Issuer:    tc.Issuer,
-		IssuedAt:  jwt.NewNumericDate(time.Now().UTC()),
-		ExpiresAt: jwt.NewNumericDate(time.Now().UTC().Add(tc.TokenTTL)),
+
+	raw := strings.TrimSpace(token[len(BearerSchema):])
+	if raw == "" {
+		return nil, errMissingBearerToken
 	}
+
+	if tc == nil {
+		return nil, errTokenKeyNotFound
+	}
+
+	claims := &store.Claims{}
 	t, err := jwt.ParseWithClaims(
-		token[len(BearerSchema):], claims, fetchKey(tc.KeyPath+tc.PublicKeyName),
+		raw, claims, fetchKey(tc.PublicKeyPath()),
+		jwt.WithValidMethods([]string{jwt.SigningMethodRS256.Alg()}),
+		jwt.WithExpirationRequired(),
 	)
 	if err != nil {
 		return nil, err
@@ -87,17 +100,30 @@ func ValidateToken(token string, tc *store.TokenConfig) (*jwt.RegisteredClaims, 
 	if !t.Valid {
 		return nil, errInvalidToken
 	}
-	claims, ok := t.Claims.(*jwt.RegisteredClaims)
-	if !ok {
-		return nil, errInvalidToken
-	}
 	if claims.Issuer != tc.Issuer {
 		return nil, errInvalidToken
 	}
-	if claims.ExpiresAt.Time.Before(time.Now().UTC()) {
-		return nil, jwt.ErrTokenExpired
+	if tc.Audience != "" && !hasAudience(claims.Audience, tc.Audience) {
+		return nil, errInvalidAudience
 	}
+	if claims.Subject == "" {
+		return nil, errMissingSubject
+	}
+	if !store.IsValidRole(claims.Role) {
+		return nil, errInvalidRole
+	}
+
 	return claims, nil
+}
+
+func hasAudience(audiences jwt.ClaimStrings, expected string) bool {
+	for _, aud := range audiences {
+		if aud == expected {
+			return true
+		}
+	}
+
+	return false
 }
 
 func fetchKey(keyPath string) jwt.Keyfunc {

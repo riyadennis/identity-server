@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"strconv"
 
-	jwt "github.com/golang-jwt/jwt/v5"
 	"github.com/riyadennis/identity-server/app/gql/graph/generated"
 	"github.com/riyadennis/identity-server/app/gql/graph/model"
 	"github.com/riyadennis/identity-server/business"
@@ -74,7 +73,8 @@ func (r *mutationResolver) AssignRole(ctx context.Context, userID string, role m
 
 	r.Logger.Infof("assigning role %s to user %s", role, userID)
 
-	if err := r.Store.UpdateRole(ctx, userID, role.String()); err != nil {
+	// roles are stored in lower case ("admin"/"user"), matching the column default and the JWT role claim.
+	if err := r.Store.UpdateRole(ctx, userID, store.NormaliseRole(role.String())); err != nil {
 		return nil, fmt.Errorf("failed to assign role: %w", err)
 	}
 
@@ -170,7 +170,10 @@ func (r *queryResolver) Me(ctx context.Context) (*model.User, error) {
 	if !ok || accessToken == "" {
 		return nil, fmt.Errorf("unauthorized: no access token provided")
 	}
-	claims, ok := ctx.Value(middleware.UserClaimsKey).(*jwt.RegisteredClaims)
+	claims, ok := middleware.ClaimsFromContext(ctx)
+	if !ok || claims.Subject == "" {
+		return nil, fmt.Errorf("unauthorized: missing or invalid token claims")
+	}
 	user, err := r.Store.Retrieve(ctx, claims.Subject)
 	if err != nil {
 		return nil, err
@@ -202,7 +205,7 @@ func (r *queryResolver) GetUserRole(ctx context.Context, userID string) (*model.
 		return nil, fmt.Errorf("user %s not found", userID)
 	}
 
-	role := model.Role(user.Role)
+	role := gqlRole(user.Role)
 	if !role.IsValid() {
 		return nil, fmt.Errorf("invalid role %q for user %s", user.Role, userID)
 	}

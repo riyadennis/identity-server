@@ -59,7 +59,7 @@ func TestDBInsertSuccess(t *testing.T) {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectPrepare("INSERT INTO identity_users").ExpectExec().
-					WithArgs(sqlmock.AnyArg(), "John", "Doe", "check", "john.doe@test.com", "Arctura", "12345", true, "", false).
+					WithArgs(sqlmock.AnyArg(), "John", "Doe", "check", "john.doe@test.com", "Arctura", "12345", true, "", false, RoleUser).
 					WillReturnResult(sqlmock.NewResult(1, 1))
 				mock.ExpectPrepare(regexp.QuoteMeta(RetrieveQuery)).
 					ExpectQuery().
@@ -91,6 +91,36 @@ func TestDBInsertSuccess(t *testing.T) {
 			if re != nil {
 				assert.Equal(t, re.Email, sc.user.Email)
 			}
+		})
+	}
+}
+
+func TestDBInsertStoresRole(t *testing.T) {
+	for _, role := range []string{RoleAdmin, "ADMIN"} {
+		t.Run(role, func(t *testing.T) {
+			conn, mock, err := sqlmock.New()
+			assert.NoError(t, err)
+			mock.ExpectPrepare("INSERT INTO identity_users").ExpectExec().
+				WithArgs(sqlmock.AnyArg(), "Admin", "User", "hash", "admin@test.com", "", "", true, "", true, RoleAdmin).
+				WillReturnResult(sqlmock.NewResult(1, 1))
+			mock.ExpectPrepare(regexp.QuoteMeta(RetrieveQuery)).
+				ExpectQuery().
+				WithArgs(sqlmock.AnyArg()).
+				WillReturnRows(sqlmock.NewRows([]string{"first_name", "last_name", "email", "company", "post_code", "created_by", "active", "created_at", "updated_at", "role"}).
+					AddRow("Admin", "User", "admin@test.com", "", "", "", true, time.Now(), time.Now(), RoleAdmin))
+
+			u, err := NewDB(conn).Insert(context.Background(), &User{
+				FirstName: "Admin",
+				LastName:  "User",
+				Email:     "admin@test.com",
+				Password:  "hash",
+				Terms:     true,
+				Active:    true,
+				Role:      role,
+			})
+			assert.NoError(t, err)
+			assert.Equal(t, RoleAdmin, u.Role)
+			assert.NoError(t, mock.ExpectationsWereMet())
 		})
 	}
 }

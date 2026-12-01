@@ -70,12 +70,19 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if userExists.Email == u.Email {
+	if userExists != nil && userExists.Email == u.Email {
 		h.Logger.Errorf("email already exists: %#v", userExists.Email)
 
 		foundation.ErrorResponse(w, http.StatusBadRequest, errors.New("email already exists"), foundation.EmailAlreadyExists)
 		return
 	}
+
+	// self-registration always creates an active, regular user: role, active and
+	// created_by in the request body are ignored.
+	u.ID = ""
+	u.Role = store.RoleUser
+	u.Active = true
+	u.CreatedBy = ""
 
 	u.Password, err = business.EncryptPassword(u.Password)
 	if err != nil {
@@ -90,6 +97,13 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		h.Logger.Errorf("failed to save user: %v", err)
 
 		foundation.ErrorResponse(w, http.StatusInternalServerError, err, foundation.DatabaseError)
+		return
+	}
+	if resource == nil {
+		h.Logger.Errorf("user saved but could not be read back")
+
+		foundation.ErrorResponse(w, http.StatusInternalServerError, errFetchUser, foundation.DatabaseError)
+		return
 	}
 
 	resource.Password = "********"

@@ -10,6 +10,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/riyadennis/identity-server/business/store"
 )
@@ -85,8 +86,33 @@ func TestValidateUser(t *testing.T) {
 	}
 }
 
+func testTokenConfig() *store.TokenConfig {
+	return &store.TokenConfig{
+		TokenTTL:      time.Hour,
+		Issuer:        "test-issuer",
+		Audience:      "pbac",
+		KeyPath:       "./testdata/",
+		PublicKeyName: "test_public.pem",
+	}
+}
+
+// testClaims are valid claims for testTokenConfig; tests change one field at a time.
+func testClaims(expiry time.Time) *store.Claims {
+	return &store.Claims{
+		Email: "john.doe@test.com",
+		Role:  store.RoleUser,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    "test-issuer",
+			Subject:   "user-123",
+			Audience:  jwt.ClaimStrings{"pbac"},
+			IssuedAt:  jwt.NewNumericDate(time.Now().UTC()),
+			ExpiresAt: jwt.NewNumericDate(expiry),
+		},
+	}
+}
+
 func TestValidateToken(t *testing.T) {
-	// privateKey, _ := loadTestKeys(t)
+	inOneHour := time.Now().UTC().Add(time.Hour)
 	scenarios := []struct {
 		name          string
 		token         string
@@ -106,94 +132,222 @@ func TestValidateToken(t *testing.T) {
 			expectedError: errMissingBearerToken.Error(),
 		},
 		{
-			name:  "invalid token format",
-			token: "Bearer invalid.token.format",
-			tokenConfig: &store.TokenConfig{
-				TokenTTL:      time.Hour,
-				Issuer:        "test-issuer",
-				KeyPath:       "./testdata/",
-				PublicKeyName: "test_public.pem",
-			},
-			expectedError: "token is malformed: could not JSON decode header: invalid character '\\u008a' looking for beginning of value",
+			name:          "short header without bearer schema",
+			token:         "abc",
+			tokenConfig:   &store.TokenConfig{},
+			expectedError: errMissingBearerToken.Error(),
 		},
 		{
-			name: "missing key file",
-			token: func() string {
-				validToken := generateTestToken(t, "test-issuer", time.Now().UTC().Add(1*time.Hour))
-				return validToken
+			name:          "invalid token format",
+			token:         "Bearer invalid.token.format",
+			tokenConfig:   testTokenConfig(),
+			expectedError: "token is malformed",
+		},
+		{
+			name:  "missing key file",
+			token: generateTestToken(t, testClaims(inOneHour)),
+			tokenConfig: func() *store.TokenConfig {
+				tc := testTokenConfig()
+				tc.PublicKeyName = "nonexistent.pem"
+				return tc
 			}(),
-			tokenConfig: &store.TokenConfig{
-				TokenTTL:      time.Hour,
-				Issuer:        "test-issuer",
-				KeyPath:       "./testdata/",
-				PublicKeyName: "nonexistent.pem",
-			},
 			expectedError: errTokenKeyNotFound.Error(),
 		},
 		{
-			name: "expired token",
-			token: func() string {
-				expiredToken := generateTestToken(t, "test-issuer", time.Now().UTC().Add(-1*time.Hour))
-				return expiredToken
-			}(),
-			tokenConfig: &store.TokenConfig{
-				TokenTTL:      time.Hour,
-				Issuer:        "test-issuer",
-				KeyPath:       "./testdata/",
-				PublicKeyName: "test_public.pem",
-			},
+			name:          "expired token",
+			token:         generateTestToken(t, testClaims(time.Now().UTC().Add(-1*time.Hour))),
+			tokenConfig:   testTokenConfig(),
 			expectedError: fmt.Sprintf("%s: %s", jwt.ErrTokenInvalidClaims, jwt.ErrTokenExpired),
+		},
+		{
+			name: "token without expiry",
+			token: func() string {
+				c := testClaims(inOneHour)
+				c.ExpiresAt = nil
+				return BearerSchema + signTestClaims(t, c)
+			}(),
+			tokenConfig:   testTokenConfig(),
+			expectedError: jwt.ErrTokenRequiredClaimMissing.Error(),
 		},
 		{
 			name: "wrong issuer",
 			token: func() string {
-				wrongIssuerToken := generateTestToken(t, "wrong-issuer", time.Now().UTC().Add(1*time.Hour))
-				return wrongIssuerToken
+				c := testClaims(inOneHour)
+				c.Issuer = "wrong-issuer"
+				return generateTestToken(t, c)
 			}(),
-			tokenConfig: &store.TokenConfig{
-				TokenTTL:      time.Hour,
-				Issuer:        "test-issuer",
-				KeyPath:       "./testdata/",
-				PublicKeyName: "test_public.pem",
-			},
+			tokenConfig:   testTokenConfig(),
 			expectedError: errInvalidToken.Error(),
 		},
 		{
-			name: "valid token",
+			name: "wrong audience",
 			token: func() string {
-				validToken := generateTestToken(t, "test-issuer", time.Now().UTC().Add(1*time.Hour))
-				return validToken
+				c := testClaims(inOneHour)
+				c.Audience = jwt.ClaimStrings{"local"}
+				return generateTestToken(t, c)
 			}(),
-			tokenConfig: &store.TokenConfig{
-				TokenTTL:      time.Hour,
-				Issuer:        "test-issuer",
-				KeyPath:       "./testdata/",
-				PublicKeyName: "test_public.pem",
-			},
-			expectedError: "",
+			tokenConfig:   testTokenConfig(),
+			expectedError: errInvalidAudience.Error(),
+		},
+		{
+			name: "missing audience",
+			token: func() string {
+				c := testClaims(inOneHour)
+				c.Audience = nil
+				return generateTestToken(t, c)
+			}(),
+			tokenConfig:   testTokenConfig(),
+			expectedError: errInvalidAudience.Error(),
+		},
+		{
+			name: "audience not checked when not configured",
+			token: func() string {
+				c := testClaims(inOneHour)
+				c.Audience = jwt.ClaimStrings{"local"}
+				return generateTestToken(t, c)
+			}(),
+			tokenConfig: func() *store.TokenConfig {
+				tc := testTokenConfig()
+				tc.Audience = ""
+				return tc
+			}(),
+		},
+		{
+			name: "audience among several",
+			token: func() string {
+				c := testClaims(inOneHour)
+				c.Audience = jwt.ClaimStrings{"other", "pbac"}
+				return generateTestToken(t, c)
+			}(),
+			tokenConfig: testTokenConfig(),
+		},
+		{
+			name: "missing subject",
+			token: func() string {
+				c := testClaims(inOneHour)
+				c.Subject = ""
+				return generateTestToken(t, c)
+			}(),
+			tokenConfig:   testTokenConfig(),
+			expectedError: errMissingSubject.Error(),
+		},
+		{
+			name: "missing role (token issued before role claims)",
+			token: func() string {
+				c := testClaims(inOneHour)
+				c.Role = ""
+				return generateTestToken(t, c)
+			}(),
+			tokenConfig:   testTokenConfig(),
+			expectedError: errInvalidRole.Error(),
+		},
+		{
+			name: "unknown role",
+			token: func() string {
+				c := testClaims(inOneHour)
+				c.Role = "superuser"
+				return generateTestToken(t, c)
+			}(),
+			tokenConfig:   testTokenConfig(),
+			expectedError: errInvalidRole.Error(),
+		},
+		{
+			name: "upper case role is not a role claim value",
+			token: func() string {
+				c := testClaims(inOneHour)
+				c.Role = "ADMIN"
+				return generateTestToken(t, c)
+			}(),
+			tokenConfig:   testTokenConfig(),
+			expectedError: errInvalidRole.Error(),
+		},
+		{
+			name:        "valid user token",
+			token:       generateTestToken(t, testClaims(inOneHour)),
+			tokenConfig: testTokenConfig(),
+		},
+		{
+			name: "valid admin token",
+			token: func() string {
+				c := testClaims(inOneHour)
+				c.Role = store.RoleAdmin
+				return generateTestToken(t, c)
+			}(),
+			tokenConfig: testTokenConfig(),
+		},
+		{
+			name: "lower case bearer schema",
+			token: func() string {
+				return "bearer " + signTestClaims(t, testClaims(inOneHour))
+			}(),
+			tokenConfig: testTokenConfig(),
 		},
 	}
 
 	for _, sc := range scenarios {
 		t.Run(sc.name, func(t *testing.T) {
-			_, err := ValidateToken(sc.token, sc.tokenConfig)
-			if err != nil {
-				assert.Contains(t, err.Error(), sc.expectedError)
+			claims, err := ValidateToken(sc.token, sc.tokenConfig)
+			if sc.expectedError == "" {
+				require.NoError(t, err)
+				require.NotNil(t, claims)
+				return
 			}
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), sc.expectedError)
+			assert.Nil(t, claims)
 		})
 	}
 }
 
-func generateTestToken(t *testing.T, issuer string, ttl time.Time) string {
+func TestValidateTokenClaimsRoundTrip(t *testing.T) {
+	tc := testTokenConfig()
+	privateKeyData, err := os.ReadFile("testdata/test_private.pem")
+	require.NoError(t, err)
+
+	now := time.Now().UTC()
+	issued := store.NewClaims(tc, "user-42", "jane@test.com", "ADMIN", now)
+	token, err := store.GenerateToken(logrus.New(), privateKeyData, issued)
+	require.NoError(t, err)
+
+	claims, err := ValidateToken(BearerSchema+token.AccessToken, tc)
+	require.NoError(t, err)
+
+	assert.Equal(t, "user-42", claims.Subject)
+	assert.Equal(t, "jane@test.com", claims.Email)
+	assert.Equal(t, store.RoleAdmin, claims.Role)
+	assert.Equal(t, "test-issuer", claims.Issuer)
+	assert.Equal(t, jwt.ClaimStrings{"pbac"}, claims.Audience)
+	require.NotNil(t, claims.IssuedAt)
+	require.NotNil(t, claims.ExpiresAt)
+	assert.Equal(t, now.Unix(), claims.IssuedAt.Unix())
+	assert.Equal(t, now.Add(time.Hour).Unix(), claims.ExpiresAt.Unix())
+	assert.Equal(t, fmt.Sprintf("%d", claims.ExpiresAt.Unix()), token.TokenTTL)
+}
+
+// generateTestToken signs claims with the test private key and returns an Authorization header value.
+func generateTestToken(t *testing.T, claims *store.Claims) string {
 	t.Helper()
 
 	privateKeyData, err := os.ReadFile("testdata/test_private.pem")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
-	signedToken, err := store.GenerateToken(logrus.New(),
-		privateKeyData,
-		&jwt.RegisteredClaims{Issuer: issuer, ExpiresAt: jwt.NewNumericDate(ttl)})
-	assert.NoError(t, err)
+	signedToken, err := store.GenerateToken(logrus.New(), privateKeyData, claims)
+	require.NoError(t, err)
 
-	return "Bearer " + signedToken.AccessToken
+	return BearerSchema + signedToken.AccessToken
+}
+
+// signTestClaims signs claims directly, so claims GenerateToken refuses (e.g. no expiry) can be tested.
+func signTestClaims(t *testing.T, claims *store.Claims) string {
+	t.Helper()
+
+	privateKeyData, err := os.ReadFile("testdata/test_private.pem")
+	require.NoError(t, err)
+	privateKey, err := jwt.ParseRSAPrivateKeyFromPEM(privateKeyData)
+	require.NoError(t, err)
+
+	signed, err := jwt.NewWithClaims(jwt.SigningMethodRS256, claims).SignedString(privateKey)
+	require.NoError(t, err)
+
+	return signed
 }

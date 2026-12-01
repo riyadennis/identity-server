@@ -2,6 +2,7 @@ package rest
 
 import (
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -10,6 +11,7 @@ import (
 	"github.com/sirupsen/logrus"
 
 	"github.com/riyadennis/identity-server/business/store"
+	"github.com/riyadennis/identity-server/foundation"
 	customMiddleware "github.com/riyadennis/identity-server/foundation/middleware"
 )
 
@@ -29,12 +31,18 @@ const (
 	// logged-in user with a valid token can access.
 	HomeEndPoint = "/home"
 
+	// MeEndPoint returns the profile of the token's subject (mounted under /user).
+	MeEndPoint = "/me"
+
 	// LivenessEndPoint is for kubernetes to check when to restart the container.
 	LivenessEndPoint = "/liveness"
 
 	// ReadinessEndPoint is for kubernetes to check when the container is read to accept traffic.
 	ReadinessEndPoint = "/readiness"
 )
+
+// defaultAllowedOrigins is used when ALLOWED_ORIGINS is not set.
+var defaultAllowedOrigins = []string{"https://*", "http://*"}
 
 // LoadRESTEndpoints adds REST endpoints to the router.
 func LoadRESTEndpoints(tc *store.TokenConfig, logger *logrus.Logger, st store.Store, auth store.Authenticator) http.Handler {
@@ -50,8 +58,8 @@ func LoadRESTEndpoints(tc *store.TokenConfig, logger *logrus.Logger, st store.St
 	r.Use(middleware.Timeout(60 * time.Second))
 	r.Use(middleware.SetHeader("Content-Type", "application/json"))
 	r.Use(cors.Handler(cors.Options{
-		// AllowedOrigins:   []string{"https://foo.com"}, // Use this to allow specific origin hosts
-		AllowedOrigins: []string{"https://*", "http://*"},
+		// ALLOWED_ORIGINS (comma-separated) restricts the origins, otherwise any http(s) origin is allowed.
+		AllowedOrigins: foundation.AllowedOrigins(os.Getenv(foundation.AllowedOriginsEnv), defaultAllowedOrigins),
 		// AllowOriginFunc: func(r *http.Request, origin string) bool { return true },
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
@@ -73,9 +81,11 @@ func LoadRESTEndpoints(tc *store.TokenConfig, logger *logrus.Logger, st store.St
 	r.Route("/user", func(r chi.Router) {
 		r.Use(ac.Auth)
 		r.Get(HomeEndPoint, Home)
+		r.Get(MeEndPoint, h.Me)
 	})
 	r.Route("/admin", func(r chi.Router) {
 		r.Use(ac.Auth)
+		r.Use(customMiddleware.RequireRole(store.RoleAdmin))
 		r.Delete(DeleteEndpoint, h.Delete)
 		r.Put(UpdateUserEndpoint, h.UpdateUser)
 	})

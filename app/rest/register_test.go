@@ -170,3 +170,44 @@ func user(t *testing.T) *store.User {
 	}
 	return u
 }
+
+func TestRegisterIgnoresRoleInBody(t *testing.T) {
+	st := &mocks.Store{User: &store.User{}}
+	h := NewHandler(st, &mocks.Authenticator{}, &store.TokenConfig{Issuer: "TEST"}, logrus.New())
+
+	body := `{
+		"first_name": "John",
+		"last_name": "Doe",
+		"email": "john.doe@gmail.com",
+		"password": "pass",
+		"terms": true,
+		"role": "admin",
+		"active": false,
+		"created_by": "someone",
+		"id": "chosen-id"
+	}`
+	req := httptest.NewRequest(http.MethodPost, RegisterEndpoint, strings.NewReader(body))
+	req.Header.Set("content-type", "application/json")
+	w := httptest.NewRecorder()
+
+	h.Register(w, req)
+
+	assert.Equal(t, http.StatusCreated, w.Code)
+	if assert.NotNil(t, st.Inserted) {
+		assert.Equal(t, store.RoleUser, st.Inserted.Role)
+		assert.True(t, st.Inserted.Active)
+		assert.Empty(t, st.Inserted.CreatedBy)
+		assert.Empty(t, st.Inserted.ID)
+		assert.NotEqual(t, "pass", st.Inserted.Password, "password must be hashed")
+	}
+}
+
+func TestRegisterUserNotReadBack(t *testing.T) {
+	st := &mocks.Store{}
+	h := NewHandler(st, &mocks.Authenticator{}, &store.TokenConfig{Issuer: "TEST"}, logrus.New())
+	w := httptest.NewRecorder()
+
+	h.Register(w, registerPayLoad(t, user(t)))
+
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+}

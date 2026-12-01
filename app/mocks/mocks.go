@@ -9,9 +9,12 @@ import (
 type Store struct {
 	Error error
 	*store.User
+	// Inserted records the last user passed to Insert.
+	Inserted *store.User
 }
 
-func (s *Store) Insert(_ context.Context, _ *store.User) (*store.User, error) {
+func (s *Store) Insert(_ context.Context, u *store.User) (*store.User, error) {
+	s.Inserted = u
 	return s.User, s.Error
 }
 
@@ -64,6 +67,10 @@ type Authenticator struct {
 	ReturnVal bool
 	Error     error
 	Token     *store.TokenRecord
+	// SaveError is returned by SaveLoginToken.
+	SaveError error
+	// Saved records the last token passed to SaveLoginToken.
+	Saved *store.TokenRecord
 }
 
 func (ma *Authenticator) Authenticate(_, _ string) (bool, error) {
@@ -74,6 +81,10 @@ func (ma *Authenticator) FetchLoginToken(_ string) (*store.TokenRecord, error) {
 	return ma.Token, nil
 }
 
-func (ma *Authenticator) SaveLoginToken(_ context.Context, _ *store.TokenRecord) error {
+func (ma *Authenticator) SaveLoginToken(_ context.Context, t *store.TokenRecord) error {
+	if ma.SaveError != nil {
+		return ma.SaveError
+	}
+	ma.Saved = t
 	return nil
 }

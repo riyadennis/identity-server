@@ -68,15 +68,16 @@ func (m *MYSQL) Insert(ctx context.Context, u *User) (*User, error) {
 
 	insert, err := m.Conn.Prepare(`INSERT INTO identity_users
 (id, first_name, last_name, password,
- email, company, post_code, terms, created_by, active)
- VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+ email, company, post_code, terms, created_by, active, role)
+ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		logrus.Errorf("failed to prepare user insert: %v", err)
 		return nil, err
 	}
 
+	// an empty or unknown role is stored as "user", matching the column default.
 	_, err = insert.ExecContext(ctx, id, u.FirstName, u.LastName,
-		u.Password, u.Email, u.Company, u.PostCode, u.Terms, u.CreatedBy, u.Active)
+		u.Password, u.Email, u.Company, u.PostCode, u.Terms, u.CreatedBy, u.Active, NormaliseRole(u.Role))
 	if err != nil {
 		logrus.Errorf("failed to insert user data: %v", err)
 		return nil, err

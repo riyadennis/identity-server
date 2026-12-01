@@ -61,9 +61,13 @@ type TokenRecord struct {
 	UpdatedAt string
 }
 
+// tokenQuery fetches the most recently issued token for a user. A user can have several rows
+// because a new row is saved whenever a stored token can't be reused.
 var tokenQuery = `SELECT id,token,ttl,expiry,last_used FROM
 login_tokens
-where user_id = ?`
+where user_id = ?
+ORDER BY created_at DESC
+LIMIT 1`
 
 func (a *Auth) FetchLoginToken(userID string) (*TokenRecord, error) {
 	query, err := a.Conn.Prepare(tokenQuery)

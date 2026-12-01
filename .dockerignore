@@ -1,0 +1,14 @@
+# keep secrets and local artefacts out of the build context
+.git
+.env
+.env*
+*.pem
+*.out
+*.log
+.idea
+.vscode
+.DS_Store
+.claude
+dist/
+mise.local.toml
+mise.*.local.toml

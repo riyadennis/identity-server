@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"os"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/riyadennis/identity-server/business/store"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
+	"google.golang.org/grpc/metadata"
 )
 
 const (
@@ -142,12 +144,7 @@ func TestLogin(t *testing.T) {
 				Logger:        logrus.New(),
 				Store:         sc.mockStore,
 				Authenticator: sc.mockAuth,
-				TokenConfig: &store.TokenConfig{
-					Issuer:         "test-issuer",
-					KeyPath:        "/tmp/",
-					PrivateKeyName: "private.pem",
-					PublicKeyName:  "public.pem",
-				},
+				TokenConfig:   testTokenConfig(),
 			}
 			resp, err := server.Login(context.Background(), sc.request)
 			assert.Equal(t, sc.expectedError, err)
@@ -167,23 +164,35 @@ func checkResponse(t *testing.T, expected, actual *LoginResponse) {
 	}
 }
 
-func TestLogin_InvalidTokenTTL(t *testing.T) {
+func testTokenConfig() *store.TokenConfig {
+	return &store.TokenConfig{
+		Issuer:         "test-issuer",
+		Audience:       "pbac",
+		KeyPath:        "../../../business/validation/testdata/",
+		PrivateKeyName: "test_private.pem",
+		PublicKeyName:  "test_public.pem",
+		TokenTTL:       time.Hour,
+	}
+}
+
+// A stored token that doesn't verify (e.g. issued before role/email claims existed) is replaced.
+func TestLogin_StaleStoredTokenIsReissued(t *testing.T) {
 	mockStore := &mocks.Store{
 		User: &store.User{
 			ID:    testUserID,
 			Email: testEmail,
+			Role:  "user",
 		},
 	}
 
-	expiryTime := time.Now().Add(120 * time.Hour)
 	mockAuth := &mocks.Authenticator{
 		ReturnVal: true,
 		Token: &store.TokenRecord{
 			ID:     "token-id",
 			UserID: testUserID,
 			Token:  testToken,
-			TTL:    "invalid-ttl", // This will cause strconv.ParseInt to fail
-			Expiry: expiryTime,
+			TTL:    "invalid-ttl",
+			Expiry: time.Now().Add(120 * time.Hour),
 		},
 	}
 
@@ -191,25 +200,49 @@ func TestLogin_InvalidTokenTTL(t *testing.T) {
 		Store:         mockStore,
 		Authenticator: mockAuth,
 		Logger:        logrus.New(),
-		TokenConfig: &store.TokenConfig{
-			Issuer:         "test-issuer",
-			KeyPath:        "/tmp/",
-			PrivateKeyName: "private.pem",
-			PublicKeyName:  "public.pem",
-		},
+		TokenConfig:   testTokenConfig(),
 	}
 
 	email := testEmail
 	password := testPassword
-	req := &LoginRequest{
+	resp, err := server.Login(context.Background(), &LoginRequest{
 		Email:    &email,
 		Password: &password,
+	})
+
+	assert.NoError(t, err)
+	if assert.NotNil(t, resp) {
+		assert.NotEqual(t, testToken, resp.GetAccessToken())
+		assert.NotNil(t, mockAuth.Saved)
+	}
+}
+
+func TestMe(t *testing.T) {
+	tc := testTokenConfig()
+	key, err := os.ReadFile(tc.PrivateKeyPath())
+	assert.NoError(t, err)
+	token, err := store.GenerateToken(logrus.New(), key,
+		store.NewClaims(tc, testUserID, testEmail, store.RoleUser, time.Now().UTC()))
+	assert.NoError(t, err)
+
+	server := &Server{
+		Store:       &mocks.Store{User: &store.User{ID: testUserID, Email: testEmail, FirstName: "John", LastName: "Doe"}},
+		Logger:      logrus.New(),
+		TokenConfig: tc,
 	}
 
-	resp, err := server.Login(context.Background(), req)
+	ctx := metadata.NewIncomingContext(context.Background(),
+		metadata.Pairs("authorization", "Bearer "+token.AccessToken))
+	resp, err := server.Me(ctx, &UserRequest{})
+	assert.NoError(t, err)
+	if assert.NotNil(t, resp) {
+		assert.Equal(t, testEmail, resp.GetEmail())
+		assert.Equal(t, "John Doe", resp.GetName())
+	}
 
+	_, err = server.Me(metadata.NewIncomingContext(context.Background(),
+		metadata.Pairs("authorization", "Bearer not-a-token")), &UserRequest{})
 	assert.Error(t, err)
-	assert.Nil(t, resp)
 }
 
 func TestMustEmbedUnimplementedIdentityServer(t *testing.T) {
