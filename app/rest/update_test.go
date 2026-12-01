@@ -116,7 +116,10 @@ func TestHandlerUpdateUser(t *testing.T) {
 			routeContext := chi.NewRouteContext()
 			routeContext.URLParams.Add("userID", sc.userID)
 
-			claims := &jwt.RegisteredClaims{Subject: sc.adminID}
+			claims := &store.Claims{
+				Role:             store.RoleAdmin,
+				RegisteredClaims: jwt.RegisteredClaims{Subject: sc.adminID},
+			}
 			ctx := context.WithValue(r.Context(), chi.RouteCtxKey, routeContext)
 			ctx = context.WithValue(ctx, middleware.UserClaimsKey, claims)
 			r = r.WithContext(ctx)

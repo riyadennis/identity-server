@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/riyadennis/identity-server/business/store"
 	"github.com/riyadennis/identity-server/foundation"
 	"github.com/riyadennis/identity-server/foundation/middleware"
@@ -40,10 +39,10 @@ func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get the authenticated admin's ID from JWT claims.
-	claims, ok := r.Context().Value(middleware.UserClaimsKey).(*jwt.RegisteredClaims)
-	if !ok || claims == nil {
+	claims, ok := middleware.ClaimsFromContext(r.Context())
+	if !ok {
 		foundation.ErrorResponse(w, http.StatusUnauthorized,
-			errors.New("invalid token claims"), foundation.UnAuthorised)
+			errInvalidClaims, foundation.UnAuthorised)
 		return
 	}
 	adminID := claims.Subject

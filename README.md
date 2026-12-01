@@ -1,5 +1,5 @@
 # identity-server
-![Coverage](https://img.shields.io/badge/Coverage-58.5%25-yellow)
+![Coverage](https://img.shields.io/badge/Coverage-66.5%25-yellow)
 
 ## Project Overview
 A Go-based identity management server providing user registration, authentication, and JWT token generation. Built with a clean architecture separating business logic, storage, and HTTP handling layers.
@@ -42,7 +42,7 @@ A Go-based identity management server providing user registration, authenticatio
 
 #### Register
 ```bash
-curl -X POST http://localhost:8089/register \
+curl -X POST http://localhost:8090/register \
   -H "Content-Type: application/json" \
   -d '{
     "first_name": "Jane",
@@ -58,18 +58,89 @@ curl -X POST http://localhost:8089/register \
 #### Login
 Login uses HTTP Basic Auth (email:password):
 ```bash
-curl -X POST http://localhost:8089/login \
+curl -X POST http://localhost:8090/login \
   -u "jane.doe@example.com:SecurePassword123!"
 ```
 
-### Protected Endpoints (require JWT)
-- `GET /user/home` - User profile access
-- `DELETE /admin/delete/:id` - User deletion
+Successful login response (`200`):
+```json
+{
+  "status": 200,
+  "access_token": "<jwt>",
+  "expiry": "2026-12-01 21:43:35 +0000 UTC",
+  "token_type": "Bearer",
+  "last_refresh": "",
+  "token_ttl": "1764625415"
+}
+```
+`token_ttl` is the token's expiry as a Unix timestamp (string). A stored, unexpired token is returned again
+on the next login only if it still verifies (issuer, audience, key) and its `email` and `role` claims match
+the user's current data; otherwise a new token is issued.
+
+Registration always creates an active user with role `user`; `role`, `active`, `created_by` and `id`
+in the request body are ignored.
+
+### Protected Endpoints (require `Authorization: Bearer <jwt>`)
+- `GET /user/me` - Profile of the token's subject
+- `GET /user/home` - Returns `Authorised` for a valid token
+- `DELETE /admin/delete/{userID}` - User deletion (role `admin` only)
+- `PUT /admin/update/{userID}` - Update a user (role `admin` only, must be the creator)
+
+#### Current user
+```bash
+curl http://localhost:8090/user/me -H "Authorization: Bearer $TOKEN"
+```
+```json
+{"id":"<uuid>","email":"jane.doe@example.com","first_name":"Jane","last_name":"Doe","role":"user"}
+```
+`role` is `admin` or `user` and comes from the database, so it reflects role changes before the token expires.
+Errors: `401` (missing/invalid token), `404` (`user-do-not-exist`), `500` (`database-error`).
+
+### Token claims
+Tokens are RS256 JWTs signed with `${KEY_PATH}private.pem` and verified with `${KEY_PATH}public.pem`.
+
+| Claim | Value |
+|---|---|
+| `iss` | `ISSUER` |
+| `sub` | user id |
+| `aud` | `["<AUDIENCE>"]` (default `["pbac"]`) |
+| `iat` | issue time |
+| `exp` | `iat` + `TOKEN_TTL` |
+| `email` | user's email |
+| `role` | `admin` or `user` |
+
+Protected endpoints reject tokens with a wrong signature, issuer or audience, an expired or missing `exp`,
+no `sub`, or a `role` other than `admin`/`user` (for example tokens issued before these claims existed;
+logging in again issues a new one).
+
+### Error responses
+Every error is returned as `foundation.Response`:
+```json
+{"status": 401, "message": "token has invalid claims: token is expired", "error-code": "unauthorised"}
+```
+`status` repeats the HTTP status code, `message` is the error text and `error-code` is one of
+`validation-failure`, `email-already-exists`, `database-error`, `password-error`, `invalid-request`,
+`Token-error`, `Key-not-found`, `unauthorised`, `user-do-not-exist`. A non-admin calling `/admin/*`
+gets `403` with `error-code` `unauthorised`.
+
+## Configuration
+
+| Variable | Default | Description |
+|---|---|---|
+| `REST_PORT` | none (image: `8090`) | Port of the REST server |
+| `MYSQL_USERNAME`, `MYSQL_PASSWORD`, `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE` | none | MySQL connection |
+| `MIGRATION_PATH` | none (image: `/home/webuser/migrations`) | Folder with the SQL migrations |
+| `ISSUER` | empty | `iss` claim, also required when validating tokens |
+| `AUDIENCE` | `pbac` | `aud` claim; tokens without it are rejected |
+| `TOKEN_TTL` | `1h` | Token lifetime as a Go duration (`15m`, `2h`); invalid values fall back to `1h` |
+| `KEY_PATH` | empty (image: `/var/keys/`) | Prefix of the key files: reads `${KEY_PATH}private.pem` and `${KEY_PATH}public.pem`, so keep the trailing slash. If the private key is missing a new pair is generated there |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | none | On startup of the REST server, if both are set and no user has `ADMIN_EMAIL` (lower-cased), an active `admin` user (`Admin User`) is created. Safe to leave set; the password is never logged |
+| `ALLOWED_ORIGINS` | any `http://*` / `https://*` origin | Comma-separated CORS origins, e.g. `http://localhost:5173,https://example.com`. Also applies to the GraphQL server (default `http://localhost:3000,https://yourdomain.com`) |
 
 To Run the service locally we need .env file set with the following values:
 
 ```bash
-PORT="8089"
+REST_PORT="8090"
 ENV="dev"
 MYSQL_DATABASE="identity"
 MYSQL_USERNAME="username"
@@ -77,7 +148,26 @@ MYSQL_PASSWORD="password"
 MYSQL_PORT="3306"
 MYSQL_HOST="127.0.0.1"
 MIGRATION_PATH="migrations"
+ISSUER="identity-server"
+AUDIENCE="pbac"
+TOKEN_TTL="1h"
+KEY_PATH="./"
+ALLOWED_ORIGINS="http://localhost:5173"
+# optional first admin
+ADMIN_EMAIL="admin@example.com"
+ADMIN_PASSWORD="change-me"
 ```
+
+## Docker image
+The root `Dockerfile` builds the REST server (`app/main.go`), exposes `8090` and expects the key pair
+mounted at `/var/keys/` (e.g. from a Kubernetes Secret with `private.pem` and `public.pem`). The container
+runs as the non-root `webuser`, so the mounted files must be readable by it (e.g. Secret `defaultMode: 0444`
+or a matching `fsGroup`).
+
+CI (`.github/workflows/docker-publish.yml`) pushes `linux/amd64` and `linux/arm64` images to
+`public.ecr.aws/riyadennis/identity-server` using GitHub OIDC
+(`arn:aws:iam::328411615730:role/github-actions-ecr`), tagged `latest` (default branch), the git tag and
+`sha-<short>`. The GraphQL and gRPC images are still pushed to Docker Hub on version tags.
 ### Login Mutation example
 ```
 mutation Login($input: LoginInput!) { Login(input: $input) { status accessToken expiry tokenType lastRefresh tokenTTL } }

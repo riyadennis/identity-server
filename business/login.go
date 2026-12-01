@@ -8,7 +8,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/riyadennis/identity-server/business/validation"
 	"github.com/riyadennis/identity-server/foundation"
 	"github.com/sirupsen/logrus"
@@ -23,8 +22,10 @@ type Helper struct {
 }
 
 var (
-	errEmailNotFound   = errors.New("email not found")
-	errInvalidPassword = errors.New("invalid password")
+	errEmailNotFound      = errors.New("email not found")
+	errInvalidPassword    = errors.New("invalid password")
+	errUserNotFound       = errors.New("user not found")
+	errMissingTokenConfig = errors.New("missing token configuration")
 )
 
 func NewHelper(s store.Store, a store.Authenticator, l *logrus.Logger) *Helper {
@@ -76,7 +77,25 @@ func (h *Helper) UserCredentialsInDB(ctx context.Context, email, password string
 	return user, nil
 }
 
+// ManageToken returns an access token for userID. A stored, unexpired token is reused only when it
+// still verifies and its email and role claims match the user's current data; otherwise a new token
+// is issued and saved.
 func (h *Helper) ManageToken(ctx context.Context, config *store.TokenConfig, userID string) (*store.Token, error) {
+	if config == nil {
+		return nil, errMissingTokenConfig
+	}
+
+	user, err := h.Store.Retrieve(ctx, userID)
+	if err != nil {
+		h.Logger.Errorf("failed to fetch user from DB: %v", err)
+		return nil, err
+	}
+	if user == nil {
+		h.Logger.Errorf("user %s not found while issuing token", userID)
+		return nil, errUserNotFound
+	}
+	role := store.NormaliseRole(user.Role)
+
 	tr, err := h.Authenticator.FetchLoginToken(userID)
 	if err != nil {
 		h.Logger.Errorf("failed to fetch token from DB: %v", err)
@@ -85,29 +104,22 @@ func (h *Helper) ManageToken(ctx context.Context, config *store.TokenConfig, use
 
 	// token is present and not expired
 	if tr != nil && tr.Expiry.After(time.Now()) {
-		h.Logger.Printf("token already exists with id: %s", tr.ID)
-		return &store.Token{
-			Status:      http.StatusOK,
-			AccessToken: tr.Token,
-			TokenType:   "Bearer",
-			Expiry:      tr.Expiry.String(),
-			TokenTTL:    tr.TTL,
-		}, nil
+		token, ok := h.reusableToken(tr, config, userID, user.Email, role)
+		if ok {
+			h.Logger.Printf("token already exists with id: %s", tr.ID)
+			return token, nil
+		}
+		h.Logger.Infof("stored token %s can't be reused, issuing a new one", tr.ID)
 	}
-	key, err := fetchPrivateKey(config.KeyPath+config.PrivateKeyName, config.KeyPath+config.PublicKeyName)
+
+	key, err := fetchPrivateKey(config.PrivateKeyPath(), config.PublicKeyPath())
 	if err != nil {
 		h.Logger.Errorf("failed to fetch keys: %v", err)
 		return nil, err
 	}
-	expiryTime := time.Now().UTC().Add(120 * time.Hour)
 
-	token, err := store.GenerateToken(h.Logger, key, &jwt.RegisteredClaims{
-		ExpiresAt: jwt.NewNumericDate(expiryTime),
-		Issuer:    config.Issuer,
-		Subject:   userID,
-		// need to change this later
-		Audience: jwt.ClaimStrings{"local"},
-	})
+	claims := store.NewClaims(config, userID, user.Email, role, time.Now().UTC())
+	token, err := store.GenerateToken(h.Logger, key, claims)
 	if err != nil {
 		h.Logger.Errorf("failed to generate token: %v", err)
 		return nil, err
@@ -115,8 +127,8 @@ func (h *Helper) ManageToken(ctx context.Context, config *store.TokenConfig, use
 	err = h.Authenticator.SaveLoginToken(ctx, &store.TokenRecord{
 		UserID: userID,
 		Token:  token.AccessToken,
-		Expiry: expiryTime,
-		TTL:    fmt.Sprintf("%d", expiryTime.Unix()),
+		Expiry: claims.ExpiresAt.Time,
+		TTL:    token.TokenTTL,
 	})
 	if err != nil {
 		h.Logger.Printf("token saving failed: %v", err)
@@ -124,6 +136,35 @@ func (h *Helper) ManageToken(ctx context.Context, config *store.TokenConfig, use
 	}
 
 	return token, nil
+}
+
+// reusableToken checks a stored token: it must verify against the current config
+// (signature, issuer, audience, expiry), belong to userID, carry the user's current email and role,
+// and not outlive the configured TTL (which can shrink between releases).
+func (h *Helper) reusableToken(tr *store.TokenRecord, config *store.TokenConfig,
+	userID, email, role string,
+) (*store.Token, bool) {
+	claims, err := validation.ValidateToken(validation.BearerSchema+tr.Token, config)
+	if err != nil {
+		h.Logger.Infof("stored token %s failed validation: %v", tr.ID, err)
+		return nil, false
+	}
+	if claims.Subject != userID || claims.Email != email || claims.Role != role {
+		h.Logger.Infof("stored token %s has stale claims", tr.ID)
+		return nil, false
+	}
+	if claims.ExpiresAt.After(time.Now().Add(config.TTL() + time.Minute)) {
+		h.Logger.Infof("stored token %s outlives the configured TTL", tr.ID)
+		return nil, false
+	}
+
+	return &store.Token{
+		Status:      http.StatusOK,
+		AccessToken: tr.Token,
+		TokenType:   "Bearer",
+		Expiry:      claims.ExpiresAt.String(),
+		TokenTTL:    fmt.Sprintf("%d", claims.ExpiresAt.Unix()),
+	}, true
 }
 
 func fetchPrivateKey(privateKeyPath, publicKeyPath string) ([]byte, error) {

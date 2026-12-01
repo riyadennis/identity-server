@@ -22,6 +22,7 @@ import (
 	"github.com/go-chi/cors"
 	"github.com/riyadennis/identity-server/app/gql/graph/generated"
 	"github.com/riyadennis/identity-server/business/store"
+	"github.com/riyadennis/identity-server/foundation"
 	customMiddleware "github.com/riyadennis/identity-server/foundation/middleware"
 	"github.com/sirupsen/logrus"
 	"github.com/vektah/gqlparser/v2/ast"
@@ -181,7 +182,8 @@ func newRouter(logger *logrus.Logger, tc *store.TokenConfig, srv *handler.Server
 	chiRouter.Use(middleware.Recoverer)
 
 	chiRouter.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:3000", "https://yourdomain.com"},
+		AllowedOrigins: foundation.AllowedOrigins(os.Getenv(foundation.AllowedOriginsEnv),
+			[]string{"http://localhost:3000", "https://yourdomain.com"}),
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
 		ExposedHeaders:   []string{"Link"},

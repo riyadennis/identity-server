@@ -1,0 +1,38 @@
+info:
+  name: Update User
+  type: graphql
+  seq: 6
+
+graphql:
+  method: POST
+  url: http://localhost:8097/graphql
+  body:
+    query: |-
+      mutation updateUser($userId: String!, $input: UpdateUserInput!) { updateUser(userId: $userId, input: $input) {
+      	id
+      	firstName
+      	lastName
+      	email
+      	company
+      	postCode
+      	updatedAt
+      } }
+    variables: |-
+      {
+      	"userId": "user-id-here",
+      	"input": {
+      		"firstName": "Jane",
+      		"lastName": "Smith",
+      		"company": "NewCo",
+      		"postCode": "EC1A 1BB"
+      	}
+      }
+  auth:
+    type: bearer
+    token: "{{access_token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

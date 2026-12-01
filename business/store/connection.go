@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -18,6 +19,7 @@ var (
 	errEmptyDBHost     = errors.New("empty mysql host name")
 	errEmptyDBName     = errors.New("empty mysql database name")
 	errEmptyDBPort     = errors.New("empty mysql port")
+	errMissingExpiry   = errors.New("token claims need an expiry")
 )
 
 type Config struct {
@@ -27,6 +29,7 @@ type Config struct {
 
 type TokenConfig struct {
 	Issuer         string
+	Audience       string
 	KeyPath        string
 	PrivateKeyName string
 	PublicKeyName  string
@@ -67,11 +70,37 @@ func NewENVConfig() *Config {
 		},
 		Token: &TokenConfig{
 			Issuer:         os.Getenv("ISSUER"),
+			Audience:       envOrDefault("AUDIENCE", DefaultAudience),
 			KeyPath:        os.Getenv("KEY_PATH"),
 			PrivateKeyName: "private.pem",
 			PublicKeyName:  "public.pem",
+			TokenTTL:       parseTokenTTL(os.Getenv("TOKEN_TTL")),
 		},
 	}
+}
+
+func envOrDefault(key, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+
+	return fallback
+}
+
+// parseTokenTTL parses TOKEN_TTL as a Go duration, falling back to DefaultTokenTTL.
+func parseTokenTTL(value string) time.Duration {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return DefaultTokenTTL
+	}
+
+	ttl, err := time.ParseDuration(value)
+	if err != nil || ttl <= 0 {
+		logrus.Warnf("invalid TOKEN_TTL %q, using default %s", value, DefaultTokenTTL)
+		return DefaultTokenTTL
+	}
+
+	return ttl
 }
 
 // ConnectMYSQL opens a connection to mysql.
@@ -116,7 +145,12 @@ func ConnectMYSQL(dbCfg *DBConnection) (*sql.DB, error) {
 	return conn, nil
 }
 
-func GenerateToken(logger *logrus.Logger, key []byte, claims *jwt.RegisteredClaims) (*Token, error) {
+// GenerateToken signs claims with the RSA private key in PEM format.
+func GenerateToken(logger *logrus.Logger, key []byte, claims *Claims) (*Token, error) {
+	if claims == nil || claims.ExpiresAt == nil {
+		return nil, errMissingExpiry
+	}
+
 	privateKey, err := jwt.ParseRSAPrivateKeyFromPEM(key)
 	if err != nil {
 		logger.Printf("failed to parser private key: %v", err)

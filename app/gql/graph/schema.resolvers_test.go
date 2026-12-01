@@ -9,6 +9,7 @@ import (
 	"github.com/riyadennis/identity-server/app/gql/graph/model"
 	"github.com/riyadennis/identity-server/app/mocks"
 	"github.com/riyadennis/identity-server/business/store"
+	"github.com/riyadennis/identity-server/business/validation"
 	"github.com/riyadennis/identity-server/foundation/middleware"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
@@ -202,7 +203,7 @@ func (s *insertMockStore) ToggleActive(_ context.Context, _ string) (bool, error
 // --- UpdateUser ---
 
 func adminCtx(adminID string) context.Context {
-	claims := &jwt.RegisteredClaims{Subject: adminID}
+	claims := &store.Claims{Role: store.RoleAdmin, RegisteredClaims: jwt.RegisteredClaims{Subject: adminID}}
 	ctx := context.WithValue(context.Background(), middleware.UserClaimsKey, claims)
 	return ctx
 }
@@ -327,4 +328,65 @@ func (s *updateMockStore) UpdateUser(_ context.Context, _ string, _ *store.User)
 
 func (s *updateMockStore) ToggleActive(_ context.Context, _ string) (bool, error) {
 	return false, nil
+}
+
+// --- Me ---
+
+func TestMe_NoClaims(t *testing.T) {
+	r := &queryResolver{newResolver(&mocks.Store{}, &mocks.Authenticator{}, tokenConfig())}
+	ctx := context.WithValue(context.Background(), middleware.AccessTokenKey, "Bearer x")
+	_, err := r.Me(ctx)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "unauthorized")
+}
+
+func TestMe_Success(t *testing.T) {
+	st := &mocks.Store{User: &store.User{ID: "user-1", Email: testEmail, FirstName: "John", LastName: "Doe"}}
+	r := &queryResolver{newResolver(st, &mocks.Authenticator{}, tokenConfig())}
+	ctx := context.WithValue(adminCtx("user-1"), middleware.AccessTokenKey, "Bearer x")
+	u, err := r.Me(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "user-1", u.ID)
+	assert.Equal(t, testEmail, u.Email)
+}
+
+// --- roles ---
+
+func TestCallerIsAdmin_RoleCase(t *testing.T) {
+	for _, role := range []string{"admin", "ADMIN"} {
+		st := &mocks.Store{User: &store.User{ID: "admin-1", Role: role}}
+		assert.NoError(t, callerIsAdmin(adminCtx("admin-1"), st, logrus.New()), role)
+	}
+	for _, role := range []string{"user", "USER", ""} {
+		st := &mocks.Store{User: &store.User{ID: "user-1", Role: role}}
+		assert.Error(t, callerIsAdmin(adminCtx("user-1"), st, logrus.New()), role)
+	}
+}
+
+func TestGetUserRole_LowerCaseStoredRole(t *testing.T) {
+	st := &mocks.Store{User: &store.User{ID: "user-1", Role: "user"}}
+	r := &queryResolver{newResolver(st, &mocks.Authenticator{}, tokenConfig())}
+	resp, err := r.GetUserRole(context.Background(), "user-1")
+	require.NoError(t, err)
+	assert.Equal(t, model.RoleUser, resp.Role)
+}
+
+func TestLogin_TokenHasClaims(t *testing.T) {
+	tc := tokenConfig()
+	tc.Audience = "pbac"
+	r := &mutationResolver{newResolver(
+		&mocks.Store{User: &store.User{ID: "1", Email: testEmail, Role: "ADMIN"}},
+		&mocks.Authenticator{ReturnVal: true},
+		tc,
+	)}
+	email := testEmail
+	password := testPassword
+	resp, err := r.Login(context.Background(), model.LoginInput{Email: &email, Password: &password})
+	require.NoError(t, err)
+
+	claims, err := validation.ValidateToken(validation.BearerSchema+*resp.AccessToken, tc)
+	require.NoError(t, err)
+	assert.Equal(t, "1", claims.Subject)
+	assert.Equal(t, testEmail, claims.Email)
+	assert.Equal(t, store.RoleAdmin, claims.Role)
 }
