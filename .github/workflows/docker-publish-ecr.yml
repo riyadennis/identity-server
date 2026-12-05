@@ -1,0 +1,102 @@
+name: Build and Push Docker Image to ECR Public
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+# OIDC requires id-token: write so GitHub can mint a token for AWS to trust.
+# contents: read is the minimum needed to check out the repo.
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  ecr-public:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # ECR Public's API lives only in us-east-1, so credentials must target it.
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Log in to Amazon ECR Public
+        id: login-ecr-public
+        uses: aws-actions/amazon-ecr-login@v2
+        with:
+          registry-type: public
+
+      - name: Extract metadata for REST image
+        id: meta-rest
+        uses: docker/metadata-action@v5
+        with:
+          images: public.ecr.aws/${{ vars.ECR_PUBLIC_ALIAS }}/identity-server
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+
+      - name: Build and push REST Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-rest.outputs.tags }}
+          labels: ${{ steps.meta-rest.outputs.labels }}
+
+      - name: Extract metadata for GQL image
+        id: meta-gql
+        uses: docker/metadata-action@v5
+        with:
+          images: public.ecr.aws/${{ vars.ECR_PUBLIC_ALIAS }}/identity-gql-server
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+
+      - name: Build and push GQL Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./app/gql/GQLDockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-gql.outputs.tags }}
+          labels: ${{ steps.meta-gql.outputs.labels }}
+
+      - name: Extract metadata for gRPC image
+        id: meta-grpc
+        uses: docker/metadata-action@v5
+        with:
+          images: public.ecr.aws/${{ vars.ECR_PUBLIC_ALIAS }}/identity-grpc-server
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+
+      - name: Build and push gRPC Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./app/proto/GRPCDockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-grpc.outputs.tags }}
+          labels: ${{ steps.meta-grpc.outputs.labels }}
+
+      - name: Image digest
+        run: echo "Images pushed to ECR Public successfully"
