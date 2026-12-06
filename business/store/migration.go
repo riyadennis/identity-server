@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/golang-migrate/migrate"
-	"github.com/golang-migrate/migrate/database/mysql"
+	"github.com/golang-migrate/migrate/database/postgres"
 	"github.com/sirupsen/logrus"
 )
 
@@ -25,7 +25,7 @@ func Migrate(db *sql.DB, dbName, migrationPath string) error {
 		return errEmptyDatabaseName
 	}
 
-	driver, err := mysql.WithInstance(db, &mysql.Config{
+	driver, err := postgres.WithInstance(db, &postgres.Config{
 		DatabaseName: dbName,
 	})
 	if err != nil {

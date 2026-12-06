@@ -20,8 +20,8 @@ minikube-services:
 service-url:
 	minikube service identity --url
 
-mysql-install:
-	helm install my-sql -f mysql-chart/values.yaml bitnami/mysql
+postgres-install:
+	helm install postgres bitnami/postgresql
 
 docker-run:
 	docker run -d --rm -e ENV='prod' -e PORT=":8095" -e KEY="this-should-be-secret-shared-only-to-client" \

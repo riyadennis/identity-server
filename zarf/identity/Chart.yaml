@@ -24,5 +24,6 @@ version: 0.1.0
 appVersion: "1.16.0"
 
 dependencies:
-  - name: mysql
-    version: 8.6.3
+  - name: postgresql
+    version: 15.5.38
+    repository: https://charts.bitnami.com/bitnami

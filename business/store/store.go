@@ -42,20 +42,20 @@ type User struct {
 	UpdatedAt string `json:"updated_at"`
 }
 
-// MYSQL implements store interface.
-type MYSQL struct {
+// Postgres implements store interface.
+type Postgres struct {
 	Conn *sql.DB
 }
 
-// NewDB creates a new instance if the MYSQL.
-func NewDB(database *sql.DB) *MYSQL {
-	return &MYSQL{
+// NewDB creates a new instance if the Postgres.
+func NewDB(database *sql.DB) *Postgres {
+	return &Postgres{
 		Conn: database,
 	}
 }
 
 // Insert creates a new user during registration.
-func (m *MYSQL) Insert(ctx context.Context, u *User) (*User, error) {
+func (m *Postgres) Insert(ctx context.Context, u *User) (*User, error) {
 	if m.Conn == nil {
 		return nil, errEmptyDBConnection
 	}
@@ -69,7 +69,7 @@ func (m *MYSQL) Insert(ctx context.Context, u *User) (*User, error) {
 	insert, err := m.Conn.Prepare(`INSERT INTO identity_users
 (id, first_name, last_name, password,
  email, company, post_code, terms, created_by, active, role)
- VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`)
 	if err != nil {
 		logrus.Errorf("failed to prepare user insert: %v", err)
 		return nil, err
@@ -87,7 +87,7 @@ func (m *MYSQL) Insert(ctx context.Context, u *User) (*User, error) {
 }
 
 // will return nil if the user is not found.
-func (m *MYSQL) Retrieve(ctx context.Context, id string) (*User, error) {
+func (m *Postgres) Retrieve(ctx context.Context, id string) (*User, error) {
 	if m.Conn == nil {
 		return nil, errEmptyDBConnection
 	}
@@ -123,7 +123,7 @@ func (m *MYSQL) Retrieve(ctx context.Context, id string) (*User, error) {
 	return user, nil
 }
 
-var RetrieveQuery = `SELECT first_name, last_name, email, company, post_code, created_by, active, created_at, updated_at, role FROM identity_users where id = ? limit 1`
+var RetrieveQuery = `SELECT first_name, last_name, email, company, post_code, created_by, active, created_at, updated_at, role FROM identity_users where id = $1 limit 1`
 
 var ReadQuery = `SELECT id,
        first_name,
@@ -136,10 +136,10 @@ var ReadQuery = `SELECT id,
        created_at,
        updated_at
 		FROM identity_users
-		where email = ?`
+		where email = $1`
 
 // will return nil if the user is not found.
-func (m *MYSQL) Read(ctx context.Context, email string) (*User, error) {
+func (m *Postgres) Read(ctx context.Context, email string) (*User, error) {
 	if m.Conn == nil {
 		return nil, errEmptyDBConnection
 	}
@@ -178,8 +178,8 @@ func (m *MYSQL) Read(ctx context.Context, email string) (*User, error) {
 }
 
 // Delete removes a user from auth as per the ID.
-func (m *MYSQL) Delete(id string) (int64, error) {
-	remove, err := m.Conn.Prepare(`DELETE  FROM identity_users WHERE id = ?`)
+func (m *Postgres) Delete(id string) (int64, error) {
+	remove, err := m.Conn.Prepare(`DELETE  FROM identity_users WHERE id = $1`)
 	if err != nil {
 		logrus.Errorf("user deletion failed with error: %v", err)
 		return 0, err
@@ -193,13 +193,13 @@ func (m *MYSQL) Delete(id string) (int64, error) {
 	return result.RowsAffected()
 }
 
-func (m *MYSQL) Ping() error {
+func (m *Postgres) Ping() error {
 	return m.Conn.Ping()
 }
 
 // UpdateRole sets the role for a user identified by userID.
-func (m *MYSQL) UpdateRole(ctx context.Context, userID string, role string) error {
-	stmt, err := m.Conn.Prepare(`UPDATE identity_users SET role = ? WHERE id = ?`)
+func (m *Postgres) UpdateRole(ctx context.Context, userID string, role string) error {
+	stmt, err := m.Conn.Prepare(`UPDATE identity_users SET role = $1 WHERE id = $2`)
 	if err != nil {
 		return err
 	}
@@ -218,7 +218,7 @@ func (m *MYSQL) UpdateRole(ctx context.Context, userID string, role string) erro
 }
 
 // ListAll returns all registered users.
-func (m *MYSQL) ListAll(ctx context.Context) ([]*User, error) {
+func (m *Postgres) ListAll(ctx context.Context) ([]*User, error) {
 	rows, err := m.Conn.QueryContext(ctx,
 		`SELECT id, first_name, last_name, email, company, post_code, created_by, active, role, created_at, updated_at
 		 FROM identity_users`)
@@ -242,10 +242,10 @@ func (m *MYSQL) ListAll(ctx context.Context) ([]*User, error) {
 }
 
 // ListByRole returns all users with the given role.
-func (m *MYSQL) ListByRole(ctx context.Context, role string) ([]*User, error) {
+func (m *Postgres) ListByRole(ctx context.Context, role string) ([]*User, error) {
 	rows, err := m.Conn.QueryContext(ctx,
 		`SELECT id, first_name, last_name, email, company, post_code, created_by, active, role, created_at, updated_at
-		 FROM identity_users WHERE role = ?`, role)
+		 FROM identity_users WHERE role = $1`, role)
 	if err != nil {
 		return nil, err
 	}
@@ -266,13 +266,13 @@ func (m *MYSQL) ListByRole(ctx context.Context, role string) ([]*User, error) {
 }
 
 // UpdateUser updates editable fields for a user identified by userID.
-func (m *MYSQL) UpdateUser(ctx context.Context, userID string, u *User) (*User, error) {
+func (m *Postgres) UpdateUser(ctx context.Context, userID string, u *User) (*User, error) {
 	if m.Conn == nil {
 		return nil, errEmptyDBConnection
 	}
 
 	stmt, err := m.Conn.Prepare(
-		`UPDATE identity_users SET first_name = ?, last_name = ?, company = ?, post_code = ?, updated_at = NOW() WHERE id = ?`)
+		`UPDATE identity_users SET first_name = $1, last_name = $2, company = $3, post_code = $4, updated_at = NOW() WHERE id = $5`)
 	if err != nil {
 		return nil, err
 	}
@@ -294,9 +294,9 @@ func (m *MYSQL) UpdateUser(ctx context.Context, userID string, u *User) (*User, 
 }
 
 // ToggleActive flips the active flag for a user and returns the new value.
-func (m *MYSQL) ToggleActive(ctx context.Context, userID string) (bool, error) {
+func (m *Postgres) ToggleActive(ctx context.Context, userID string) (bool, error) {
 	result, err := m.Conn.ExecContext(ctx,
-		`UPDATE identity_users SET active = NOT active WHERE id = ?`, userID)
+		`UPDATE identity_users SET active = NOT active WHERE id = $1`, userID)
 	if err != nil {
 		return false, err
 	}

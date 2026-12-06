@@ -34,12 +34,14 @@ func TestMigrate(t *testing.T) {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectPing()
-				mock.ExpectQuery(`SELECT DATABASE()`).
-					WillReturnRows(sqlmock.NewRows([]string{"DATABASE"}).
+				// postgres.WithInstance resolves the current database...
+				mock.ExpectQuery(`SELECT CURRENT_DATABASE()`).
+					WillReturnRows(sqlmock.NewRows([]string{"current_database"}).
 						AddRow("test"))
-				mock.ExpectQuery(`SHOW TABLES LIKE "schema_migrations"`).
-					WillReturnRows(sqlmock.NewRows([]string{"DATABASE"}).
-						AddRow("test"))
+				// ...then checks whether the schema_migrations table already exists.
+				mock.ExpectQuery(`SELECT COUNT`).
+					WillReturnRows(sqlmock.NewRows([]string{"count"}).
+						AddRow(1))
 				return conn
 			}(),
 			dbName: "test",

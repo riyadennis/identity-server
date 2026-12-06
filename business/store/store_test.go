@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/golang-migrate/migrate/database/mysql"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 )
@@ -19,7 +18,7 @@ func TestPing(t *testing.T) {
 		conn, mock, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
 		assert.NoError(t, err)
 		mock.ExpectPing()
-		db := &MYSQL{Conn: conn}
+		db := &Postgres{Conn: conn}
 		assert.NoError(t, db.Ping())
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -28,7 +27,7 @@ func TestPing(t *testing.T) {
 		conn, mock, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
 		assert.NoError(t, err)
 		mock.ExpectPing().WillReturnError(errors.New("connection refused"))
-		db := &MYSQL{Conn: conn}
+		db := &Postgres{Conn: conn}
 		assert.EqualError(t, db.Ping(), "connection refused")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -37,25 +36,25 @@ func TestPing(t *testing.T) {
 func TestDBInsertSuccess(t *testing.T) {
 	scenarios := []struct {
 		name        string
-		db          *MYSQL
+		db          *Postgres
 		user        *User
 		uid         string
 		expectedErr error
 	}{
 		{
 			name:        "empty connection",
-			db:          &MYSQL{},
+			db:          &Postgres{},
 			expectedErr: errEmptyDBConnection,
 		},
 		{
 			name:        "empty user",
-			db:          &MYSQL{Conn: &sql.DB{}},
+			db:          &Postgres{Conn: &sql.DB{}},
 			user:        nil,
 			expectedErr: errEmptyUser,
 		},
 		{
 			name: "success",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectPrepare("INSERT INTO identity_users").ExpectExec().
@@ -161,7 +160,7 @@ func TestDBInsertPrepareFail(t *testing.T) {
 		Password:  "check",
 		Terms:     true,
 	}
-	mock.ExpectPrepare("INSERT INTO identity_users").WillReturnError(mysql.ErrNoDatabaseName)
+	mock.ExpectPrepare("INSERT INTO identity_users").WillReturnError(errors.New("prepare failed"))
 	_, err = NewDB(conn).Insert(context.Background(), user)
 	if err == nil {
 		t.Fail()
@@ -171,19 +170,19 @@ func TestDBInsertPrepareFail(t *testing.T) {
 func TestDBRetrieve(t *testing.T) {
 	scenarios := []struct {
 		name        string
-		db          *MYSQL
+		db          *Postgres
 		user        *User
 		uid         string
 		expectedErr error
 	}{
 		{
 			name:        "empty connection",
-			db:          &MYSQL{},
+			db:          &Postgres{},
 			expectedErr: errEmptyDBConnection,
 		},
 		{
 			name: "prepare failed",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectPrepare(regexp.QuoteMeta(RetrieveQuery)).
@@ -194,7 +193,7 @@ func TestDBRetrieve(t *testing.T) {
 		},
 		{
 			name: "sql failed",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectPrepare(regexp.QuoteMeta(RetrieveQuery)).
@@ -207,7 +206,7 @@ func TestDBRetrieve(t *testing.T) {
 		},
 		{
 			name: "user not found",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectPrepare(regexp.QuoteMeta(RetrieveQuery)).
@@ -219,7 +218,7 @@ func TestDBRetrieve(t *testing.T) {
 		},
 		{
 			name: "success",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectPrepare(regexp.QuoteMeta(RetrieveQuery)).
@@ -256,33 +255,33 @@ func TestDBRetrieve(t *testing.T) {
 func TestDB_Read(t *testing.T) {
 	scenarios := []struct {
 		name        string
-		db          *MYSQL
+		db          *Postgres
 		user        *User
 		email       string
 		expectedErr error
 	}{
 		{
 			name:        "empty connection",
-			db:          &MYSQL{},
+			db:          &Postgres{},
 			expectedErr: errEmptyDBConnection,
 		},
 		{
 			name: "query failed",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
-				mock.ExpectQuery(ReadQuery).
+				mock.ExpectQuery(regexp.QuoteMeta(ReadQuery)).
 					WillReturnError(errors.New("error"))
 				return NewDB(conn)
 			}(),
 			expectedErr: errors.New("error"),
 		},
 		{
-			name: "invalid data in MYSQL",
-			db: func() *MYSQL {
+			name: "invalid data in Postgres",
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
-				mock.ExpectQuery(ReadQuery).
+				mock.ExpectQuery(regexp.QuoteMeta(ReadQuery)).
 					WithArgs(sqlmock.AnyArg()).
 					WillReturnRows(sqlmock.NewRows(
 						[]string{"id", "first_name", "last_name", "email", "company", "post_code", "created_by", "active", "created_at", "updated_at"}).
@@ -293,10 +292,10 @@ func TestDB_Read(t *testing.T) {
 		},
 		{
 			name: "success",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
-				mock.ExpectQuery(ReadQuery).
+				mock.ExpectQuery(regexp.QuoteMeta(ReadQuery)).
 					WithArgs(sqlmock.AnyArg()).
 					WillReturnRows(sqlmock.NewRows(
 						[]string{"id", "first_name", "last_name", "email", "company", "post_code", "created_by", "active", "created_at", "updated_at"}).
@@ -328,14 +327,14 @@ func TestDB_Read(t *testing.T) {
 func TestDB_UpdateRole(t *testing.T) {
 	scenarios := []struct {
 		name        string
-		db          *MYSQL
+		db          *Postgres
 		userID      string
 		role        string
 		expectedErr error
 	}{
 		{
 			name: "prepare failed",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectPrepare(`UPDATE identity_users SET role`).
@@ -346,7 +345,7 @@ func TestDB_UpdateRole(t *testing.T) {
 		},
 		{
 			name: "exec failed",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectPrepare(`UPDATE identity_users SET role`).
@@ -359,7 +358,7 @@ func TestDB_UpdateRole(t *testing.T) {
 		},
 		{
 			name: "user not found",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectPrepare(`UPDATE identity_users SET role`).
@@ -372,7 +371,7 @@ func TestDB_UpdateRole(t *testing.T) {
 		},
 		{
 			name: "success",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectPrepare(`UPDATE identity_users SET role`).
@@ -394,14 +393,14 @@ func TestDB_UpdateRole(t *testing.T) {
 func TestDB_ListAll(t *testing.T) {
 	scenarios := []struct {
 		name           string
-		db             *MYSQL
+		db             *Postgres
 		expectedUsers  []*User
 		expectedErr    error
 		expectedErrMsg string
 	}{
 		{
 			name: "query failed",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectQuery(`SELECT id, first_name`).
@@ -412,7 +411,7 @@ func TestDB_ListAll(t *testing.T) {
 		},
 		{
 			name: "scan error",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectQuery(`SELECT id, first_name`).
@@ -425,7 +424,7 @@ func TestDB_ListAll(t *testing.T) {
 		},
 		{
 			name: "empty result",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectQuery(`SELECT id, first_name`).
@@ -437,7 +436,7 @@ func TestDB_ListAll(t *testing.T) {
 		},
 		{
 			name: "success",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectQuery(`SELECT id, first_name`).
@@ -469,7 +468,7 @@ func TestDB_ListAll(t *testing.T) {
 func TestDB_ListByRole(t *testing.T) {
 	scenarios := []struct {
 		name           string
-		db             *MYSQL
+		db             *Postgres
 		role           string
 		expectedUsers  []*User
 		expectedErr    error
@@ -477,7 +476,7 @@ func TestDB_ListByRole(t *testing.T) {
 	}{
 		{
 			name: "query failed",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectQuery(`SELECT id, first_name`).
@@ -489,7 +488,7 @@ func TestDB_ListByRole(t *testing.T) {
 		},
 		{
 			name: "scan error",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectQuery(`SELECT id, first_name`).
@@ -503,7 +502,7 @@ func TestDB_ListByRole(t *testing.T) {
 		},
 		{
 			name: "empty result",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectQuery(`SELECT id, first_name`).
@@ -516,7 +515,7 @@ func TestDB_ListByRole(t *testing.T) {
 		},
 		{
 			name: "success",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectQuery(`SELECT id, first_name`).
@@ -548,14 +547,14 @@ func TestDB_ListByRole(t *testing.T) {
 func TestDB_Delete(t *testing.T) {
 	scenarios := []struct {
 		name                 string
-		db                   *MYSQL
+		db                   *Postgres
 		id                   string
 		expectedErr          error
 		expectedRowsAffected int64
 	}{
 		{
 			name: "deletion prepare failed",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectPrepare(`DELETE  FROM identity_users WHERE id = ?`).
@@ -566,7 +565,7 @@ func TestDB_Delete(t *testing.T) {
 		},
 		{
 			name: "deletion execution failed",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectPrepare(`DELETE  FROM identity_users WHERE id = ?`).
@@ -577,7 +576,7 @@ func TestDB_Delete(t *testing.T) {
 		},
 		{
 			name: "success",
-			db: func() *MYSQL {
+			db: func() *Postgres {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
 				mock.ExpectPrepare(`DELETE  FROM identity_users WHERE id = ?`).

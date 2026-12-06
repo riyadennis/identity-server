@@ -1,20 +1,19 @@
 name: identity-server
 
 services:
-  mysql-server:
-    image: mysql:8.0
+  postgres-server:
+    image: postgres:16
     ports:
-      - 3306:3306
+      - 5432:5432
     environment:
-      - MYSQL_ROOT_PASSWORD=password
-      - MYSQL_DATABASE=identity-server
-      - MYSQL_USER=identity-server
-      - MYSQL_PASSWORD=password
+      - POSTGRES_DB=identity-server
+      - POSTGRES_USER=identity-server
+      - POSTGRES_PASSWORD=password
     volumes:
-      # Renamed from mysql-data to avoid sharing the volume with dashboard/docker-compose.yml.
-      - identity_mysql_data:/var/lib/mysql
+      # Renamed to avoid sharing the volume with dashboard/docker-compose.yml.
+      - identity_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "identity-server", "-ppassword"]
+      test: ["CMD", "pg_isready", "-U", "identity-server", "-d", "identity-server"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -36,20 +35,21 @@ services:
     environment:
       - ENV=dev
       - REST_PORT=8095
-      - MYSQL_USERNAME=identity-server
-      - MYSQL_PASSWORD=password
-      - MYSQL_HOST=mysql-server
-      - MYSQL_DATABASE=identity-server
-      - MYSQL_PORT=3306
+      - POSTGRES_USERNAME=identity-server
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_HOST=postgres-server
+      - POSTGRES_DATABASE=identity-server
+      - POSTGRES_PORT=5432
+      - POSTGRES_SSLMODE=disable
       - ISSUER=open source
       #  needs trailing slash
       - KEY_PATH=/var/folders/
       - MIGRATION_PATH=/home/webuser/migrations
     depends_on:
-      mysql-server:
+      postgres-server:
         condition: service_healthy
     links:
-      - mysql-server
+      - postgres-server
     volumes:
       - identity_key_data:/var/folders
   go-grpc-server:
@@ -69,20 +69,21 @@ services:
     environment:
       - ENV=dev
       - GRPC_PORT=8096
-      - MYSQL_USERNAME=identity-server
-      - MYSQL_PASSWORD=password
-      - MYSQL_HOST=mysql-server
-      - MYSQL_DATABASE=identity-server
-      - MYSQL_PORT=3306
+      - POSTGRES_USERNAME=identity-server
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_HOST=postgres-server
+      - POSTGRES_DATABASE=identity-server
+      - POSTGRES_PORT=5432
+      - POSTGRES_SSLMODE=disable
       - ISSUER=open source
       # needs trailing slash
       - KEY_PATH=/var/folders/
       - MIGRATION_PATH=/home/webuser/migrations
     depends_on:
-      mysql-server:
+      postgres-server:
         condition: service_healthy
     links:
-      - mysql-server
+      - postgres-server
     volumes:
       - identity_key_data:/var/folders
   go-gql-server:
@@ -102,23 +103,24 @@ services:
     environment:
       - ENV=dev
       - GRAPHQL_PORT=8097
-      - MYSQL_USERNAME=identity-server
-      - MYSQL_PASSWORD=password
-      - MYSQL_HOST=mysql-server
-      - MYSQL_DATABASE=identity-server
-      - MYSQL_PORT=3306
+      - POSTGRES_USERNAME=identity-server
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_HOST=postgres-server
+      - POSTGRES_DATABASE=identity-server
+      - POSTGRES_PORT=5432
+      - POSTGRES_SSLMODE=disable
       - ISSUER=open source
       # needs trailing slash
       - KEY_PATH=/var/folders/
       - MIGRATION_PATH=/home/webuser/migrations
     depends_on:
-      mysql-server:
+      postgres-server:
         condition: service_healthy
     links:
-      - mysql-server
+      - postgres-server
     volumes:
       - identity_key_data:/var/folders
 volumes:
-  # Renamed from mysql-data / key-data to avoid collisions with dashboard/docker-compose.yml.
-  identity_mysql_data:
+  # Renamed to avoid collisions with dashboard/docker-compose.yml.
+  identity_postgres_data:
   identity_key_data:

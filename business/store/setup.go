@@ -2,9 +2,9 @@ package store
 
 import "github.com/sirupsen/logrus"
 
-func SetUpMYSQL(logger *logrus.Logger) (Store, Authenticator, error) {
+func SetUpPostgres(logger *logrus.Logger) (Store, Authenticator, error) {
 	cfg := NewENVConfig()
-	db, err := ConnectMYSQL(cfg.DB)
+	db, err := ConnectPostgres(cfg.DB)
 	if err != nil {
 		return nil, nil, err
 	}

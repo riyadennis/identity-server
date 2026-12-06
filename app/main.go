@@ -7,8 +7,8 @@ import (
 	"syscall"
 
 	// initialise migration settings.
-	_ "github.com/go-sql-driver/mysql"
 	_ "github.com/golang-migrate/migrate/source/file"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/riyadennis/identity-server/app/server"
 
 	"github.com/riyadennis/identity-server/business"
@@ -20,7 +20,7 @@ func main() {
 	logger := foundation.NewLogger()
 	cfg := store.NewENVConfig()
 
-	st, auth, err := store.SetUpMYSQL(logger)
+	st, auth, err := store.SetUpPostgres(logger)
 	if err != nil {
 		logger.Fatalf("database setUp failed %v", err)
 	}

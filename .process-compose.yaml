@@ -5,11 +5,11 @@ environment:
   - KEY_PATH=.
 
 processes:
-  mysql:
-    command: docker compose -f zarf/compose.yaml up mysql-server
+  postgres:
+    command: docker compose -f zarf/compose.yaml up postgres-server
     readiness_probe:
       exec:
-        command: "docker exec identity-server-mysql-server-1 mysqladmin ping -h localhost -u identity-server -ppassword"
+        command: "docker exec identity-server-postgres-server-1 pg_isready -U identity-server -d identity-server"
       initial_delay_seconds: 10
       period_seconds: 5
       failure_threshold: 10
@@ -17,7 +17,7 @@ processes:
   rest-server:
     command: go run app/main.go
     depends_on:
-      mysql:
+      postgres:
         condition: process_healthy
     readiness_probe:
       http_get:
@@ -30,11 +30,11 @@ processes:
   gql-server:
     command: go run app/gql/main.go
     depends_on:
-      mysql:
+      postgres:
         condition: process_healthy
 
   grpc-server:
     command: go run app/proto/main.go
     depends_on:
-      mysql:
+      postgres:
         condition: process_healthy

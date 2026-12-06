@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestSetUpMYSQL(t *testing.T) {
+func TestSetUpPostgres(t *testing.T) {
 	// These tests focus on validation errors before attempting database connections
 	// to ensure fast execution without network timeouts
 	scenarios := []struct {
@@ -20,10 +20,10 @@ func TestSetUpMYSQL(t *testing.T) {
 			name: "missing username",
 			setupEnv: func() {
 				os.Clearenv()
-				_ = os.Setenv("MYSQL_PASSWORD", "password")
-				_ = os.Setenv("MYSQL_HOST", "localhost")
-				_ = os.Setenv("MYSQL_DATABASE", "identity")
-				_ = os.Setenv("MYSQL_PORT", "3306")
+				_ = os.Setenv("POSTGRES_PASSWORD", "password")
+				_ = os.Setenv("POSTGRES_HOST", "localhost")
+				_ = os.Setenv("POSTGRES_DATABASE", "identity")
+				_ = os.Setenv("POSTGRES_PORT", "3306")
 			},
 			expectedErr: errEmptyDBUserName,
 		},
@@ -31,10 +31,10 @@ func TestSetUpMYSQL(t *testing.T) {
 			name: "missing password",
 			setupEnv: func() {
 				os.Clearenv()
-				_ = os.Setenv("MYSQL_USERNAME", "root")
-				_ = os.Setenv("MYSQL_HOST", "localhost")
-				_ = os.Setenv("MYSQL_DATABASE", "identity")
-				_ = os.Setenv("MYSQL_PORT", "3306")
+				_ = os.Setenv("POSTGRES_USERNAME", "root")
+				_ = os.Setenv("POSTGRES_HOST", "localhost")
+				_ = os.Setenv("POSTGRES_DATABASE", "identity")
+				_ = os.Setenv("POSTGRES_PORT", "3306")
 			},
 			expectedErr: errEmptyDBPassword,
 		},
@@ -42,10 +42,10 @@ func TestSetUpMYSQL(t *testing.T) {
 			name: "missing host",
 			setupEnv: func() {
 				os.Clearenv()
-				_ = os.Setenv("MYSQL_USERNAME", "root")
-				_ = os.Setenv("MYSQL_PASSWORD", "password")
-				_ = os.Setenv("MYSQL_DATABASE", "identity")
-				_ = os.Setenv("MYSQL_PORT", "3306")
+				_ = os.Setenv("POSTGRES_USERNAME", "root")
+				_ = os.Setenv("POSTGRES_PASSWORD", "password")
+				_ = os.Setenv("POSTGRES_DATABASE", "identity")
+				_ = os.Setenv("POSTGRES_PORT", "3306")
 			},
 			expectedErr: errEmptyDBHost,
 		},
@@ -53,10 +53,10 @@ func TestSetUpMYSQL(t *testing.T) {
 			name: "missing database name",
 			setupEnv: func() {
 				os.Clearenv()
-				_ = os.Setenv("MYSQL_USERNAME", "root")
-				_ = os.Setenv("MYSQL_PASSWORD", "password")
-				_ = os.Setenv("MYSQL_HOST", "localhost")
-				_ = os.Setenv("MYSQL_PORT", "3306")
+				_ = os.Setenv("POSTGRES_USERNAME", "root")
+				_ = os.Setenv("POSTGRES_PASSWORD", "password")
+				_ = os.Setenv("POSTGRES_HOST", "localhost")
+				_ = os.Setenv("POSTGRES_PORT", "3306")
 			},
 			expectedErr: errEmptyDBName,
 		},
@@ -64,10 +64,10 @@ func TestSetUpMYSQL(t *testing.T) {
 			name: "missing port",
 			setupEnv: func() {
 				os.Clearenv()
-				_ = os.Setenv("MYSQL_USERNAME", "root")
-				_ = os.Setenv("MYSQL_PASSWORD", "password")
-				_ = os.Setenv("MYSQL_HOST", "localhost")
-				_ = os.Setenv("MYSQL_DATABASE", "identity")
+				_ = os.Setenv("POSTGRES_USERNAME", "root")
+				_ = os.Setenv("POSTGRES_PASSWORD", "password")
+				_ = os.Setenv("POSTGRES_HOST", "localhost")
+				_ = os.Setenv("POSTGRES_DATABASE", "identity")
 			},
 			expectedErr: errEmptyDBPort,
 		},
@@ -79,7 +79,7 @@ func TestSetUpMYSQL(t *testing.T) {
 			sc.setupEnv()
 
 			// Execute
-			store, auth, err := SetUpMYSQL(logrus.New())
+			store, auth, err := SetUpPostgres(logrus.New())
 
 			// Assert
 			assert.Error(t, err, "Expected error for scenario: %s", sc.name)
@@ -93,15 +93,15 @@ func TestSetUpMYSQL(t *testing.T) {
 	os.Clearenv()
 }
 
-func TestSetUpMYSQL_AllMissingEnvVars(t *testing.T) {
+func TestSetUpPostgres_AllMissingEnvVars(t *testing.T) {
 	// Clear all environment variables
 	os.Clearenv()
 
 	logger := logrus.New()
-	store, auth, err := SetUpMYSQL(logger)
+	store, auth, err := SetUpPostgres(logger)
 
 	assert.Error(t, err)
 	assert.Nil(t, store)
 	assert.Nil(t, auth)
-	assert.Contains(t, err.Error(), "mysql", "Error should mention mysql configuration issue")
+	assert.Contains(t, err.Error(), "postgres", "Error should mention postgres configuration issue")
 }

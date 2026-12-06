@@ -24,7 +24,7 @@ type Auth struct {
 
 var authQuery = `SELECT password FROM
 identity_users
-where email = ?`
+where email = $1`
 
 // Authenticate checks the validity of a given password for an email.
 func (a *Auth) Authenticate(email, inputPassword string) (bool, error) {
@@ -65,7 +65,7 @@ type TokenRecord struct {
 // because a new row is saved whenever a stored token can't be reused.
 var tokenQuery = `SELECT id,token,ttl,expiry,last_used FROM
 login_tokens
-where user_id = ?
+where user_id = $1
 ORDER BY created_at DESC
 LIMIT 1`
 
@@ -87,7 +87,7 @@ func (a *Auth) FetchLoginToken(userID string) (*TokenRecord, error) {
 	return token, nil
 }
 
-var saveTokenQuery = `INSERT INTO login_tokens (id, user_id, token, ttl, expiry) VALUES (?, ?, ?, ?, ?)`
+var saveTokenQuery = `INSERT INTO login_tokens (id, user_id, token, ttl, expiry) VALUES ($1, $2, $3, $4, $5)`
 
 func (a *Auth) SaveLoginToken(ctx context.Context, t *TokenRecord) error {
 	saveStmt, err := a.Conn.Prepare(saveTokenQuery)

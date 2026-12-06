@@ -6,8 +6,8 @@ import (
 	"syscall"
 
 	// initialise migration settings.
-	_ "github.com/go-sql-driver/mysql"
 	_ "github.com/golang-migrate/migrate/source/file"
+	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/riyadennis/identity-server/app/gql/graph"
 	"github.com/riyadennis/identity-server/business/store"
@@ -21,7 +21,7 @@ func main() {
 		logger.Fatalf("invalid port: %v", os.Getenv("GRAPHQL_PORT"))
 	}
 	cfg := store.NewENVConfig()
-	st, auth, err := store.SetUpMYSQL(logger)
+	st, auth, err := store.SetUpPostgres(logger)
 	if err != nil {
 		logger.Fatalf("database setUp failed %v", err)
 	}

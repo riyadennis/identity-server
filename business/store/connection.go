@@ -14,11 +14,11 @@ import (
 
 var (
 	errInvalidDBConfig = errors.New("invalid auth configuration")
-	errEmptyDBUserName = errors.New("empty mysql user name")
-	errEmptyDBPassword = errors.New("empty mysql password")
-	errEmptyDBHost     = errors.New("empty mysql host name")
-	errEmptyDBName     = errors.New("empty mysql database name")
-	errEmptyDBPort     = errors.New("empty mysql port")
+	errEmptyDBUserName = errors.New("empty postgres user name")
+	errEmptyDBPassword = errors.New("empty postgres password")
+	errEmptyDBHost     = errors.New("empty postgres host name")
+	errEmptyDBName     = errors.New("empty postgres database name")
+	errEmptyDBPort     = errors.New("empty postgres port")
 	errMissingExpiry   = errors.New("token claims need an expiry")
 )
 
@@ -43,7 +43,7 @@ type DBConnection struct {
 	Name          string
 	Database      string
 	Port          string
-	ParseTime     bool
+	SSLMode       string
 	MigrationPath string
 }
 
@@ -60,12 +60,12 @@ type Token struct {
 func NewENVConfig() *Config {
 	return &Config{
 		DB: &DBConnection{
-			User:          os.Getenv("MYSQL_USERNAME"),
-			Password:      os.Getenv("MYSQL_PASSWORD"),
-			Host:          os.Getenv("MYSQL_HOST"),
-			Database:      os.Getenv("MYSQL_DATABASE"),
-			Port:          os.Getenv("MYSQL_PORT"),
-			ParseTime:     true,
+			User:          os.Getenv("POSTGRES_USERNAME"),
+			Password:      os.Getenv("POSTGRES_PASSWORD"),
+			Host:          os.Getenv("POSTGRES_HOST"),
+			Database:      os.Getenv("POSTGRES_DATABASE"),
+			Port:          os.Getenv("POSTGRES_PORT"),
+			SSLMode:       envOrDefault("POSTGRES_SSLMODE", "disable"),
 			MigrationPath: os.Getenv("MIGRATION_PATH"),
 		},
 		Token: &TokenConfig{
@@ -103,8 +103,8 @@ func parseTokenTTL(value string) time.Duration {
 	return ttl
 }
 
-// ConnectMYSQL opens a connection to mysql.
-func ConnectMYSQL(dbCfg *DBConnection) (*sql.DB, error) {
+// ConnectPostgres opens a connection to postgres.
+func ConnectPostgres(dbCfg *DBConnection) (*sql.DB, error) {
 	if dbCfg == nil {
 		return nil, errInvalidDBConfig
 	}
@@ -127,17 +127,22 @@ func ConnectMYSQL(dbCfg *DBConnection) (*sql.DB, error) {
 		return nil, errEmptyDBName
 	}
 
+	sslMode := dbCfg.SSLMode
+	if sslMode == "" {
+		sslMode = "disable"
+	}
+
 	dsn := fmt.Sprintf(
-		"%s:%s@tcp(%s:%s)/%s?parseTime=%t",
-		dbCfg.User,
-		dbCfg.Password,
+		"host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
 		dbCfg.Host,
 		dbCfg.Port,
+		dbCfg.User,
+		dbCfg.Password,
 		dbCfg.Database,
-		dbCfg.ParseTime,
+		sslMode,
 	)
 
-	conn, err := sql.Open("mysql", dsn)
+	conn, err := sql.Open("pgx", dsn)
 	if err != nil {
 		return nil, err
 	}
