@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	_ "github.com/go-sql-driver/mysql"
 	"github.com/golang-jwt/jwt/v5"
 	_ "github.com/golang-migrate/migrate/source/file"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 )
@@ -72,11 +72,11 @@ func TestConnect(t *testing.T) {
 		{
 			name: "valid config",
 			dbConn: func() *DBConnection {
-				_ = os.Setenv("MYSQL_USERNAME", "root")
-				_ = os.Setenv("MYSQL_PASSWORD", "root")
-				_ = os.Setenv("MYSQL_HOST", "localhost")
-				_ = os.Setenv("MYSQL_DATABASE", "identity")
-				_ = os.Setenv("MYSQL_PORT", "80")
+				_ = os.Setenv("POSTGRES_USERNAME", "root")
+				_ = os.Setenv("POSTGRES_PASSWORD", "root")
+				_ = os.Setenv("POSTGRES_HOST", "localhost")
+				_ = os.Setenv("POSTGRES_DATABASE", "identity")
+				_ = os.Setenv("POSTGRES_PORT", "80")
 				return NewENVConfig().DB
 			}(),
 			expectedErr: nil,
@@ -85,7 +85,7 @@ func TestConnect(t *testing.T) {
 
 	for _, sc := range scenarios {
 		t.Run(sc.name, func(t *testing.T) {
-			_, err := ConnectMYSQL(sc.dbConn)
+			_, err := ConnectPostgres(sc.dbConn)
 			if !errors.Is(err, sc.expectedErr) {
 				t.Fatalf("unexpected error, wanted %v, got %v", sc.expectedErr, err)
 			}

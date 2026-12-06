@@ -1,11 +1,15 @@
-CREATE TABLE IF NOT EXISTS
-    login_tokens (
+CREATE TABLE IF NOT EXISTS login_tokens (
     id VARCHAR(64) PRIMARY KEY,
-    user_id  VARCHAR(100),
+    user_id VARCHAR(100),
     token VARCHAR(600),
     ttl VARCHAR(120),
-    expiry DATETIME,
-    last_used DATETIME,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)
-    ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
+    expiry TIMESTAMPTZ,
+    last_used TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TRIGGER login_tokens_set_updated_at
+    BEFORE UPDATE ON login_tokens
+    FOR EACH ROW
+    EXECUTE FUNCTION set_updated_at();

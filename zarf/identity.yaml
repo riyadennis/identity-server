@@ -18,35 +18,37 @@ spec:
           value: "open source"
         - name: KEY_PATH
           value: "/tmp/keys"
-        - name: MYSQL_USERNAME
+        - name: POSTGRES_USERNAME
           valueFrom:
             secretKeyRef:
-              name: mysql-secret
+              name: postgres-secret
               key: user
               optional: false
-        - name: MYSQL_PASSWORD
+        - name: POSTGRES_PASSWORD
           valueFrom:
             secretKeyRef:
-              name: mysql-secret
+              name: postgres-secret
               key: password
               optional: false
-        - name: MYSQL_HOST
+        - name: POSTGRES_HOST
           valueFrom:
             secretKeyRef:
-              name: mysql-secret
+              name: postgres-secret
               key: host
               optional: false
-        - name: MYSQL_DATABASE
+        - name: POSTGRES_DATABASE
           valueFrom:
             secretKeyRef:
-              name: mysql-secret
+              name: postgres-secret
               key: database
               optional: false
-        - name: MYSQL_PORT
+        - name: POSTGRES_PORT
           valueFrom:
             secretKeyRef:
-              name: mysql-secret
+              name: postgres-secret
               key: port
               optional: false
+        - name: POSTGRES_SSLMODE
+          value: "disable"
         - name: MIGRATION_PATH
           value: "/home/webuser/migrations"

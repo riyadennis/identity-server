@@ -21,11 +21,11 @@ A Go-based identity management server providing user registration, authenticatio
 - Database migrations
 - CORS support
 - Health check endpoints (liveness/readiness)
-- MySQL database integration
+- Postgres database integration
 
 ## Technology Stack
 - **Language**: Go 1.24
-- **Database**: MySQL
+- **Database**: Postgres
 - **Authentication**: JWT tokens with RSA key pairs
 - **HTTP Router**: go-chi/chi/v5
 - **Migrations**: golang-migrate/migrate
@@ -128,7 +128,8 @@ gets `403` with `error-code` `unauthorised`.
 | Variable | Default | Description |
 |---|---|---|
 | `REST_PORT` | none (image: `8090`) | Port of the REST server |
-| `MYSQL_USERNAME`, `MYSQL_PASSWORD`, `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE` | none | MySQL connection |
+| `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DATABASE` | none | Postgres connection |
+| `POSTGRES_SSLMODE` | `disable` | Postgres SSL mode (`disable`, `require`, `verify-full`, …) |
 | `MIGRATION_PATH` | none (image: `/home/webuser/migrations`) | Folder with the SQL migrations |
 | `ISSUER` | empty | `iss` claim, also required when validating tokens |
 | `AUDIENCE` | `pbac` | `aud` claim; tokens without it are rejected |
@@ -142,11 +143,12 @@ To Run the service locally we need .env file set with the following values:
 ```bash
 REST_PORT="8090"
 ENV="dev"
-MYSQL_DATABASE="identity"
-MYSQL_USERNAME="username"
-MYSQL_PASSWORD="password"
-MYSQL_PORT="3306"
-MYSQL_HOST="127.0.0.1"
+POSTGRES_DATABASE="identity"
+POSTGRES_USERNAME="username"
+POSTGRES_PASSWORD="password"
+POSTGRES_PORT="5432"
+POSTGRES_HOST="127.0.0.1"
+POSTGRES_SSLMODE="disable"
 MIGRATION_PATH="migrations"
 ISSUER="identity-server"
 AUDIENCE="pbac"
