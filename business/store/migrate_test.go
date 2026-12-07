@@ -16,6 +16,8 @@ func TestMigrate(t *testing.T) {
 		dbName      string
 		basePath    string
 		expectedErr error
+		// wantErr asserts a non-nil error when there is no specific sentinel to match.
+		wantErr bool
 	}{
 		{
 			name:        "empty database connection",
@@ -29,7 +31,10 @@ func TestMigrate(t *testing.T) {
 			expectedErr: errEmptyDatabaseName,
 		},
 		{
-			name: "success",
+			// A failure while applying migrations must be surfaced, not swallowed.
+			// WithInstance succeeds against the mock, then m.Up() reaches a query
+			// that is intentionally left unmocked, so the driver errors out.
+			name: "migration failure is propagated",
 			dbConn: func() *sql.DB {
 				conn, mock, err := sqlmock.New()
 				assert.NoError(t, err)
@@ -44,13 +49,18 @@ func TestMigrate(t *testing.T) {
 						AddRow(1))
 				return conn
 			}(),
-			dbName: "test",
+			dbName:  "test",
+			wantErr: true,
 		},
 	}
 
 	for _, sc := range scenarios {
 		t.Run(sc.name, func(t *testing.T) {
 			err := Migrate(sc.dbConn, sc.dbName, sc.basePath)
+			if sc.wantErr {
+				assert.Error(t, err)
+				return
+			}
 			if !errors.Is(err, sc.expectedErr) {
 				t.Fatalf("unexpected error, wanted %v, got %v", sc.expectedErr, err)
 			}
