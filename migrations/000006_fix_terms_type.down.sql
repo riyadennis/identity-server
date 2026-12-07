@@ -1,0 +1,2 @@
+ALTER TABLE identity_users
+    ALTER COLUMN terms TYPE INTEGER USING (CASE WHEN terms THEN 1 ELSE 0 END);

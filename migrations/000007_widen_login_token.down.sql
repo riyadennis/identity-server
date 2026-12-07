@@ -1,0 +1,1 @@
+ALTER TABLE login_tokens ALTER COLUMN token TYPE VARCHAR(600);
