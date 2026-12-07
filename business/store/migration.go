@@ -37,15 +37,16 @@ func Migrate(db *sql.DB, dbName, migrationPath string) error {
 		dbName,
 		driver)
 	if err != nil {
-		logrus.Errorf("failed tp initialise migration: %v", err)
+		logrus.Errorf("failed to initialise migration: %v", err)
 		return errMigrationInitialisation
 	}
 
+	// ErrNoChange means the schema is already up to date, which is not a failure.
+	// Any other error is a real migration failure and must be propagated.
 	err = m.Up()
-	if err != nil {
-		if !errors.Is(err, migrate.ErrNoChange) {
-			return nil
-		}
+	if err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		logrus.Errorf("failed to run migrations: %v", err)
+		return err
 	}
 
 	return nil
