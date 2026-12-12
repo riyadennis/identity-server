@@ -33,5 +33,9 @@ func main() {
 		logger.Fatalf("failed to start graphQL server %v", err)
 	}
 
-	<-s.ShutDown
+	select {
+	case err := <-s.ServerError:
+		logger.Fatalf("graphQL server error: %v", err)
+	case <-s.ShutDown:
+	}
 }

@@ -50,6 +50,7 @@ type Server struct {
 	Authenticator store.Authenticator
 	Logger        *logrus.Logger
 	TokenConfig   *store.TokenConfig
+	ServerError   chan error
 	ShutDown      chan os.Signal
 }
 
@@ -86,6 +87,7 @@ func NewServer(logger *logrus.Logger, port string, store store.Store,
 		Authenticator: auth,
 		Logger:        logger,
 		TokenConfig:   tc,
+		ServerError:   make(chan error, 1),
 		ShutDown:      make(chan os.Signal, 1),
 	}
 }
@@ -97,21 +99,18 @@ func (s *Server) Start(port string) error {
 		s.Logger.Errorf("failed to start http listener: %v", err)
 		return ErrFailedToStartListener
 	}
-	var sErr error
 	go func() {
 		s.Logger.Info("service finished starting and is now ready to accept requests")
 
-		// start http listener
-		sErr = s.Server.Serve(listener)
-		if sErr != nil {
-			if !errors.Is(err, http.ErrServerClosed) {
-				s.Logger.Errorf("failed to start http server: %v", sErr)
-				return
-			}
+		// Serve blocks until the server is shut down; publish any non-shutdown
+		// error so the caller waiting on ServerError can react to it.
+		if sErr := s.Server.Serve(listener); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
+			s.Logger.Errorf("failed to start http server: %v", sErr)
+			s.ServerError <- sErr
 		}
 	}()
 
-	return sErr
+	return nil
 }
 
 // QLRequest is used to distinguish public and private graphql operations.
