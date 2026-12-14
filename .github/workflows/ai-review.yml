@@ -16,6 +16,9 @@ jobs:
   ai-review:
     name: AI Code Review
     runs-on: ubuntu-latest
+    # Dependabot PRs run without access to repo secrets (GITHUB-enforced),
+    # so GROQ_API_KEY would be empty and the review would always fail. Skip them.
+    if: github.actor != 'dependabot[bot]'
 
     steps:
       - name: Checkout code

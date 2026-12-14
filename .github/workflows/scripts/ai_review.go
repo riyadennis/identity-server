@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -15,7 +16,7 @@ const (
 	aiURL     = "https://api.groq.com/openai/v1/chat/completions"
 	githubURL = "https://api.github.com"
 
-	aiModel      = "llama-3.3-70b-versatile"
+	aiModel      = "openai/gpt-oss-20b"
 	maxDiffLines = 500
 	maxTokens    = 1024
 	httpTimeout  = 30 * time.Second
@@ -152,15 +153,20 @@ func requestAIReview(apiKey string, request aiRequest) (*aiResponse, bool, error
 	}
 	defer resp.Body.Close()
 
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, false, fmt.Errorf("failed to read AI response body: %w", err)
+	}
+
 	if resp.StatusCode == http.StatusTooManyRequests {
 		return nil, true, nil
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, false, fmt.Errorf("failed to get AI review, getting response code %d", resp.StatusCode)
+		return nil, false, fmt.Errorf("AI API returned status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
 	}
 
 	var result aiResponse
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	if err := json.Unmarshal(respBody, &result); err != nil {
 		return nil, false, err
 	}
 
