@@ -7,9 +7,19 @@ metadata:
   annotations:
     "helm.sh/hook": test
 spec:
+  automountServiceAccountToken: false
   containers:
     - name: wget
-      image: busybox
+      image: busybox:1.37.0
       command: ['wget']
       args: ['{{ include "identity.fullname" . }}:{{ .Values.service.port }}']
+      resources:
+        limits:
+          cpu: 50m
+          memory: 32Mi
+          ephemeral-storage: 64Mi
+        requests:
+          cpu: 10m
+          memory: 16Mi
+          ephemeral-storage: 32Mi
   restartPolicy: Never

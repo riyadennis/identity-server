@@ -6,9 +6,19 @@ metadata:
    tier: backend
    name: identity-server
 spec:
+  automountServiceAccountToken: false
   containers:
     - name: identity-server
-      image: riyadennis/identity-server
+      image: riyadennis/identity-server:1.4.0
+      resources:
+        limits:
+          cpu: 200m
+          memory: 128Mi
+          ephemeral-storage: 512Mi
+        requests:
+          cpu: 100m
+          memory: 128Mi
+          ephemeral-storage: 256Mi
       ports:
         - containerPort: 8090
       env:

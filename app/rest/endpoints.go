@@ -41,8 +41,10 @@ const (
 	ReadinessEndPoint = "/readiness"
 )
 
-// defaultAllowedOrigins is used when ALLOWED_ORIGINS is not set.
-var defaultAllowedOrigins = []string{"https://*", "http://*"}
+// defaultAllowedOrigins is used when ALLOWED_ORIGINS is not set. Only HTTPS
+// origins are allowed by default; set ALLOWED_ORIGINS explicitly (e.g. an
+// http://localhost origin) for local development over plain HTTP.
+var defaultAllowedOrigins = []string{"https://*"}
 
 // LoadRESTEndpoints adds REST endpoints to the router.
 func LoadRESTEndpoints(tc *store.TokenConfig, logger *logrus.Logger, st store.Store, auth store.Authenticator) http.Handler {
@@ -50,7 +52,10 @@ func LoadRESTEndpoints(tc *store.TokenConfig, logger *logrus.Logger, st store.St
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
+	// middleware.RealIP is intentionally omitted: it trusts client-supplied
+	// X-Forwarded-For / X-Real-IP headers and is vulnerable to IP spoofing
+	// (GHSA-3fxj-6jh8-hvhx). Resolve the real client IP at a trusted proxy
+	// instead if needed.
 
 	// Set a timeout value on the request context (ctx) that will signal
 	// through ctx.Done() that the request has timed out and further

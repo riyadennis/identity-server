@@ -180,7 +180,7 @@ func (s *insertMockStore) Retrieve(_ context.Context, _ string) (*store.User, er
 }
 func (s *insertMockStore) Delete(_ string) (int64, error) { return 0, nil }
 func (s *insertMockStore) Ping() error                    { return nil }
-func (s *insertMockStore) UpdateRole(_ context.Context, _ string, _ string) error {
+func (s *insertMockStore) UpdateRole(_ context.Context, _, _ string) error {
 	return nil
 }
 
@@ -313,7 +313,7 @@ func (s *updateMockStore) Retrieve(_ context.Context, _ string) (*store.User, er
 }
 func (s *updateMockStore) Delete(_ string) (int64, error) { return 0, nil }
 func (s *updateMockStore) Ping() error                    { return nil }
-func (s *updateMockStore) UpdateRole(_ context.Context, _ string, _ string) error {
+func (s *updateMockStore) UpdateRole(_ context.Context, _, _ string) error {
 	return nil
 }
 

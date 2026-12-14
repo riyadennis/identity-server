@@ -46,7 +46,7 @@ func (s *gatedStore) Insert(_ context.Context, _ *store.User) (*store.User, erro
 func (s *gatedStore) Delete(_ string) (int64, error) { return 0, nil }
 func (s *gatedStore) Ping() error                    { return nil }
 
-func (s *gatedStore) UpdateRole(_ context.Context, _ string, _ string) error {
+func (s *gatedStore) UpdateRole(_ context.Context, _, _ string) error {
 	return s.updateRoleErr
 }
 
