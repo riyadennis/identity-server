@@ -34,7 +34,7 @@ func (s *Store) Ping() error {
 	return s.Error
 }
 
-func (s *Store) UpdateRole(_ context.Context, _ string, _ string) error {
+func (s *Store) UpdateRole(_ context.Context, _, _ string) error {
 	return s.Error
 }
 

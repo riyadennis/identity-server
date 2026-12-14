@@ -5,6 +5,9 @@ import (
 	"net/http"
 )
 
+// contentTypeHeader is the canonical name of the Content-Type HTTP header.
+const contentTypeHeader = "Content-Type"
+
 // and success messages.
 type Response struct {
 	Status    int    `json:"status"`
@@ -14,13 +17,13 @@ type Response struct {
 
 // ErrorResponse give details to the user about the error that occurred.
 func ErrorResponse(w http.ResponseWriter, code int, errr error, customCode string) {
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set(contentTypeHeader, "application/json")
 	_ = JSONResponse(w, code, errr.Error(), customCode)
 }
 
 // JSONResponse converts response into a json.
 func JSONResponse(w http.ResponseWriter, status int, message, errCode string) error {
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set(contentTypeHeader, "application/json")
 	w.WriteHeader(status)
 	res := NewResponse(status, message, errCode)
 	err := json.NewEncoder(w).Encode(res)
@@ -42,7 +45,7 @@ func NewResponse(status int, message, errCode string) *Response {
 // Resource writes a JSON resource response
 // More here: https://jsonapi.org/format/#document-resource-objects
 func Resource(w http.ResponseWriter, status int, resource interface{}) error {
-	w.Header().Set("Content-Type", "application/vnd.api+json; charset=utf-8")
+	w.Header().Set(contentTypeHeader, "application/vnd.api+json; charset=utf-8")
 	w.WriteHeader(status)
 	data, err := json.Marshal(resource)
 	if err != nil {

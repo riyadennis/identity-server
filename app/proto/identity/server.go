@@ -115,4 +115,7 @@ func (s *Server) Me(ctx context.Context, _ *UserRequest) (*UserResponse, error) 
 	}, nil
 }
 
-func (s *Server) mustEmbedUnimplementedIdentityServer() {}
+func (s *Server) mustEmbedUnimplementedIdentityServer() {
+	// Intentionally empty: required by the generated IdentityServer interface
+	// to guarantee forward compatibility when new RPCs are added to the service.
+}

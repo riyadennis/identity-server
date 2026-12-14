@@ -18,7 +18,7 @@ type Store interface {
 	Retrieve(ctx context.Context, id string) (*User, error)
 	Delete(id string) (int64, error)
 	Ping() error
-	UpdateRole(ctx context.Context, userID string, role string) error
+	UpdateRole(ctx context.Context, userID, role string) error
 	ListByRole(ctx context.Context, role string) ([]*User, error)
 	ListAll(ctx context.Context) ([]*User, error)
 	ToggleActive(ctx context.Context, userID string) (bool, error)
@@ -198,7 +198,7 @@ func (m *Postgres) Ping() error {
 }
 
 // UpdateRole sets the role for a user identified by userID.
-func (m *Postgres) UpdateRole(ctx context.Context, userID string, role string) error {
+func (m *Postgres) UpdateRole(ctx context.Context, userID, role string) error {
 	stmt, err := m.Conn.Prepare(`UPDATE identity_users SET role = $1 WHERE id = $2`)
 	if err != nil {
 		return err
