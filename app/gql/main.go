@@ -6,7 +6,7 @@ import (
 	"syscall"
 
 	// initialise migration settings.
-	_ "github.com/golang-migrate/migrate/source/file"
+	_ "github.com/golang-migrate/migrate/v4/source/file"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/riyadennis/identity-server/app/gql/graph"

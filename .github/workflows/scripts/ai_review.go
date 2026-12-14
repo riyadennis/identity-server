@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -15,8 +16,12 @@ const (
 	aiURL     = "https://api.groq.com/openai/v1/chat/completions"
 	githubURL = "https://api.github.com"
 
-	aiModel      = "llama-3.3-70b-versatile"
+	aiModel      = "openai/gpt-oss-20b"
 	maxDiffLines = 500
+	// maxDiffChars keeps the request under Groq's free-tier limit of 8000
+	// tokens/minute. ~12000 chars is roughly 3-4k input tokens, which with the
+	// reserved output (maxTokens) and prompt overhead stays comfortably below 8k.
+	maxDiffChars = 12000
 	maxTokens    = 1024
 	httpTimeout  = 30 * time.Second
 	maxRetries   = 3
@@ -90,12 +95,25 @@ func main() {
 }
 
 func truncateDiff(diff string) string {
+	truncated := false
+
 	lines := strings.Split(diff, "\n")
-	if len(lines) <= maxDiffLines {
-		return diff
+	if len(lines) > maxDiffLines {
+		log.Printf("diff truncated from %d to %d lines to stay within API limits", len(lines), maxDiffLines)
+		diff = strings.Join(lines[:maxDiffLines], "\n")
+		truncated = true
 	}
-	log.Printf("diff truncated from %d to %d lines to stay within API limits", len(lines), maxDiffLines)
-	return strings.Join(lines[:maxDiffLines], "\n") + "\n\n[diff truncated — showing first 500 lines only]"
+
+	if len(diff) > maxDiffChars {
+		log.Printf("diff truncated from %d to %d characters to stay within the model token budget", len(diff), maxDiffChars)
+		diff = diff[:maxDiffChars]
+		truncated = true
+	}
+
+	if truncated {
+		diff += "\n\n[diff truncated to fit the model's token budget]"
+	}
+	return diff
 }
 
 func callAI(apiKey, diff string) (string, error) {
@@ -152,15 +170,20 @@ func requestAIReview(apiKey string, request aiRequest) (*aiResponse, bool, error
 	}
 	defer resp.Body.Close()
 
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, false, fmt.Errorf("failed to read AI response body: %w", err)
+	}
+
 	if resp.StatusCode == http.StatusTooManyRequests {
 		return nil, true, nil
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, false, fmt.Errorf("failed to get AI review, getting response code %d", resp.StatusCode)
+		return nil, false, fmt.Errorf("AI API returned status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
 	}
 
 	var result aiResponse
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	if err := json.Unmarshal(respBody, &result); err != nil {
 		return nil, false, err
 	}
 
