@@ -1,0 +1,40 @@
+# Configuration for github.com/vladopajic/go-test-coverage (v2).
+# Consumed by `make check-coverage`, which first writes ./cover.out.
+#
+# Paths below are matched as (unanchored) regexps against module-relative file
+# paths, e.g. "app/main.go" or "business/store/setup.go".
+#
+# Thresholds are a floor, not a target: they sit just below current coverage so
+# the gate passes today and can be ratcheted up over time.
+
+# Path to the coverage profile produced by the preceding `go test` run.
+profile: cover.out
+
+# Minimum coverage percentages (0-100). The build fails if any is not met.
+threshold:
+  file: 60
+  package: 70
+  total: 85
+
+# Files/packages excluded from the statistics entirely. These are generated
+# code or thin process entry points that carry no unit-testable logic — the
+# same set the Makefile's -coverpkg filter intends to drop.
+exclude:
+  paths:
+    - \.pb\.go$                    # generated protobuf / gRPC stubs
+    - app/gql/graph/generated/     # gqlgen generated code
+    - app/gql/graph/model/         # gqlgen generated models
+    - app/mocks/                   # generated interface mocks
+    - app/main\.go$                # REST entry point
+    - app/proto/main\.go$          # gRPC entry point
+    - app/gql/main\.go$            # GraphQL entry point
+    - docs/                        # swagger generated docs
+
+# Per-file threshold overrides. SetUpPostgres and Migrate open a real database
+# connection and run migrations, so they can only be exercised by integration
+# tests; their unit coverage is intentionally low.
+override:
+  - path: business/store/setup\.go$
+    threshold: 35
+  - path: business/store/migration\.go$
+    threshold: 40

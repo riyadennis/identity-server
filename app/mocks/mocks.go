@@ -67,6 +67,8 @@ type Authenticator struct {
 	ReturnVal bool
 	Error     error
 	Token     *store.TokenRecord
+	// FetchError is returned by FetchLoginToken.
+	FetchError error
 	// SaveError is returned by SaveLoginToken.
 	SaveError error
 	// Saved records the last token passed to SaveLoginToken.
@@ -78,7 +80,7 @@ func (ma *Authenticator) Authenticate(_, _ string) (bool, error) {
 }
 
 func (ma *Authenticator) FetchLoginToken(_ string) (*store.TokenRecord, error) {
-	return ma.Token, nil
+	return ma.Token, ma.FetchError
 }
 
 func (ma *Authenticator) SaveLoginToken(_ context.Context, t *store.TokenRecord) error {

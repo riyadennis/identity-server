@@ -6,6 +6,8 @@ dist/
 __debug_bin*
 *.pem
 *.out
+coverage.xml
+code-coverage-results.md
 .claude
 .codegraph/
 mise.local.toml

@@ -61,8 +61,38 @@ jobs:
     - name: generate test coverage
       run: |
         COVERPKG=$(go list ./... | grep -v -E '(generated|docs|app/proto$|app/gql$|app/mocks|app/gql/graph/model)' | tr '\n' ',')
-        go test -v ./... -covermode=count -coverpkg="$COVERPKG" -coverprofile=coverage.out
-        go tool cover -func=coverage.out -o=coverage.out
+        go test -v ./... -covermode=count -coverpkg="$COVERPKG" -coverprofile=coverage.raw.out
+        # coverage.out keeps the func summary the badge action consumes.
+        go tool cover -func=coverage.raw.out -o=coverage.out
+
+    - name: Convert coverage to Cobertura XML
+      run: |
+        go install github.com/boumenot/gocover-cobertura@v1.6.0
+        "$(go env GOPATH)/bin/gocover-cobertura" -ignore-gen-files -ignore-non-code-lines < coverage.raw.out > coverage.xml
+
+    - name: Upload coverage reports
+      uses: actions/upload-artifact@v4
+      with:
+        name: coverage
+        path: |
+          coverage.out
+          coverage.xml
+
+    - name: Coverage summary
+      uses: irongut/CodeCoverageSummary@51cc3a756ddcd398d447c044c02cb6aa83fdae95 # v1.3.0
+      with:
+        filename: coverage.xml
+        badge: true
+        format: markdown
+        hide_complexity: true
+        output: both
+        # Informational only: never fail the build. Flip fail_below_min to true
+        # (thresholds are '<yellow> <green>') to turn this into a hard gate.
+        fail_below_min: false
+        thresholds: '60 80'
+
+    - name: Write coverage summary to job summary
+      run: cat code-coverage-results.md >> "$GITHUB_STEP_SUMMARY"
 
     - name: Go Coverage Badge  # Pass the `coverage.out` output to this action
       uses: tj-actions/coverage-badge-go@4cc080a60b13208c3e81ead8b55ec1bd451c336b

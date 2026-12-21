@@ -375,3 +375,17 @@ make docker-build           # riyadennis/identity-server:1.4.0 (multi-platform)
 - Implement proper secret management for production (keys, admin password)
 - Add database connection pooling configuration
 - Expand metrics/observability beyond HTTP tracing
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as GitHub issues, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Five canonical triage roles mapped 1:1 to GitHub label strings. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root (created lazily by `/domain-modeling`). See `docs/agents/domain.md`.
