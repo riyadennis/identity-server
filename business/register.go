@@ -9,8 +9,13 @@ import (
 )
 
 var (
-	errEmailExists = errors.New("email already exists")
-	errReadBack    = errors.New("user saved but could not be read back")
+	// ErrEmailExists is returned when a user with the given email already exists.
+	// Transports map it to their "email already exists" response.
+	ErrEmailExists = errors.New("email already exists")
+
+	// ErrReadBack is returned when the store reports a successful insert but
+	// returns no user. Transports map it to a server-side failure.
+	ErrReadBack = errors.New("user saved but could not be read back")
 )
 
 // Register enforces the registration invariants (ordinary user role, active
@@ -27,7 +32,7 @@ func (h *Helper) Register(ctx context.Context, u *store.User) (*store.User, erro
 		return nil, err
 	}
 	if existing != nil && existing.Email == u.Email {
-		return nil, errEmailExists
+		return nil, ErrEmailExists
 	}
 
 	hashed, err := EncryptPassword(u.Password)
@@ -45,7 +50,7 @@ func (h *Helper) Register(ctx context.Context, u *store.User) (*store.User, erro
 		return nil, err
 	}
 	if created == nil {
-		return nil, errReadBack
+		return nil, ErrReadBack
 	}
 
 	return created, nil
