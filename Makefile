@@ -61,9 +61,9 @@ docker-compose-up:
 	docker-compose build --no-cache
 	docker-compose up
 install-proto:
-    brew install protobuf
-    go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
+	brew install protobuf
+	go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
 check-proto:
-    protoc --version
+	protoc --version
 generate-proto:
-    protoc --go_out=. --go_opt=paths=source_relative --go-grpc_out=. --go-grpc_opt=paths=source_relative app/proto/identity/identity.proto
+	protoc --go_out=. --go_opt=paths=source_relative --go-grpc_out=. --go-grpc_opt=paths=source_relative app/proto/identity/identity.proto

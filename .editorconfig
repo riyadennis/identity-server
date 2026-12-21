@@ -1,0 +1,21 @@
+# EditorConfig — https://editorconfig.org
+# Mirrors the trailing-whitespace / end-of-file-fixer pre-commit hooks so
+# editors keep files correct on save, before they ever reach a commit.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Go and Makefiles are tab-indented (matches gofmt).
+[*.go]
+indent_style = tab
+
+[Makefile]
+indent_style = tab
+
+[*.{yml,yaml,json}]
+indent_style = space
+indent_size = 2
