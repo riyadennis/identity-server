@@ -7,7 +7,6 @@ import (
 
 	"github.com/riyadennis/identity-server/business"
 	"github.com/riyadennis/identity-server/business/store"
-	"github.com/riyadennis/identity-server/business/validation"
 	"github.com/riyadennis/identity-server/foundation"
 	"github.com/sirupsen/logrus"
 )
@@ -44,65 +43,30 @@ func NewHandler(store store.Store, authenticator store.Authenticator,
 //	@Router			/register [post]
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	u := &store.User{}
-	decoder := json.NewDecoder(r.Body)
-
-	err := decoder.Decode(u)
-	if err != nil {
+	if err := json.NewDecoder(r.Body).Decode(u); err != nil {
 		h.Logger.Errorf("invalid data in request: %v", err)
 
 		foundation.ErrorResponse(w, http.StatusBadRequest, err, foundation.InvalidRequest)
 		return
 	}
 
-	err = validation.ValidateUser(u)
-	if err != nil {
-		h.Logger.Errorf("validation failed: %v", err)
-
-		foundation.ErrorResponse(w, http.StatusBadRequest, err, foundation.ValidationFailed)
-		return
-	}
-
-	userExists, err := h.Store.Read(r.Context(), u.Email)
-	if err != nil {
-		h.Logger.Errorf("failed to read from database: %v", err)
-
-		foundation.ErrorResponse(w, http.StatusBadRequest, err, foundation.ValidationFailed)
-		return
-	}
-
-	if userExists != nil && userExists.Email == u.Email {
-		h.Logger.Errorf("email already exists: %#v", userExists.Email)
-
-		foundation.ErrorResponse(w, http.StatusBadRequest, errors.New("email already exists"), foundation.EmailAlreadyExists)
-		return
-	}
-
-	// self-registration always creates an active, regular user: role, active and
-	// created_by in the request body are ignored.
-	u.ID = ""
-	u.Role = store.RoleUser
-	u.Active = true
+	// Self-registration never records a creator; the registration rule forces
+	// the role, active and id invariants.
 	u.CreatedBy = ""
 
-	u.Password, err = business.EncryptPassword(u.Password)
+	helper := business.NewHelper(h.Store, h.Authenticator, h.Logger)
+	resource, err := helper.Register(r.Context(), u)
 	if err != nil {
-		h.Logger.Errorf("password encryption failed: %v", err)
+		h.Logger.Errorf("registration failed: %v", err)
 
-		foundation.ErrorResponse(w, http.StatusInternalServerError, err, foundation.PassWordError)
-		return
-	}
-
-	resource, err := h.Store.Insert(r.Context(), u)
-	if err != nil {
-		h.Logger.Errorf("failed to save user: %v", err)
-
-		foundation.ErrorResponse(w, http.StatusInternalServerError, err, foundation.DatabaseError)
-		return
-	}
-	if resource == nil {
-		h.Logger.Errorf("user saved but could not be read back")
-
-		foundation.ErrorResponse(w, http.StatusInternalServerError, errFetchUser, foundation.DatabaseError)
+		switch {
+		case errors.Is(err, business.ErrEmailExists):
+			foundation.ErrorResponse(w, http.StatusBadRequest, err, foundation.EmailAlreadyExists)
+		case errors.Is(err, business.ErrReadBack):
+			foundation.ErrorResponse(w, http.StatusInternalServerError, err, foundation.DatabaseError)
+		default:
+			foundation.ErrorResponse(w, http.StatusBadRequest, err, foundation.ValidationFailed)
+		}
 		return
 	}
 
