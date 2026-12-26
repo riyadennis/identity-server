@@ -6,6 +6,24 @@ A Go-based identity management server providing user registration, authenticatio
 
 ## Architecture
 
+The same business/storage core is exposed over three transports — REST, gRPC and GraphQL.
+Two diagrams capture how a request moves through the system (sources are the editable
+`docs/*.excalidraw` files, openable at [excalidraw.com](https://excalidraw.com)).
+
+### REST request lifecycle
+
+A single `POST /register` from the chi middleware chain down to SQL, and the `201` (or error)
+back up.
+
+![REST request lifecycle: POST /register descends through the chi middleware chain, handler, business and store layers to the PostgreSQL identity_users table, then the response ascends through an err check to either 201 Created or an ErrorResponse](docs/request-lifecycle.png)
+
+### Three transports, one core
+
+How REST, gRPC and GraphQL each authenticate the same JWT differently, then converge on the
+shared `validation.ValidateToken` → `business.Helper` → `Store` → PostgreSQL core.
+
+![Three transports, one core: REST validates in route-group middleware, gRPC validates inline per-RPC from gRPC metadata, and GraphQL validates per operation name; all three converge on validation.ValidateToken, then store.Claims, store.Retrieve and PostgreSQL](docs/transport-comparison.png)
+
 ## Core Components
 - **Main Entry Point**: `app/auth-api/main.go` - Application startup, database connection, and server initialization
 - **HTTP Handlers**: `app/auth-api/rest/` - REST API endpoints and routing
