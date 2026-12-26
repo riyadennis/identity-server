@@ -2,7 +2,10 @@
 ![Coverage](https://img.shields.io/badge/Coverage-78.8%25-brightgreen)
 
 ## Project Overview
-A Go-based identity management server providing user registration, authentication, and JWT token generation. Built with a clean architecture separating business logic, storage, and HTTP handling layers.
+A Go-based identity management server providing user registration, authentication, role-based access
+control, and JWT token generation. The same business/storage core is exposed over three transports —
+REST, gRPC and GraphQL — each with its own entry point, built with a clean architecture separating
+business logic, storage, and transport layers.
 
 ## Architecture
 
@@ -24,31 +27,43 @@ shared `validation.ValidateToken` → `business.Helper` → `Store` → PostgreS
 
 ![Three transports, one core: REST validates in route-group middleware, gRPC validates inline per-RPC from gRPC metadata, and GraphQL validates per operation name; all three converge on validation.ValidateToken, then store.Claims, store.Retrieve and PostgreSQL](docs/transport-comparison.png)
 
-## Core Components
-- **Main Entry Point**: `app/auth-api/main.go` - Application startup, database connection, and server initialization
-- **HTTP Handlers**: `app/auth-api/rest/` - REST API endpoints and routing
-- **Server Layer**: `app/auth-api/server/` - HTTP server configuration and lifecycle management
-- **Business Logic**: `business/` - Core business operations and validation
-- **Database Layer**: `business/store/` - Data access, connection management, and migrations
-- **Foundation**: `foundation/` - Shared utilities, middleware, and crypto operations
+### Core Components
+- **REST entry point**: `app/main.go` - REST API startup (Postgres setup, admin bootstrap, HTTP server)
+- **gRPC entry point**: `app/proto/main.go` - gRPC server startup
+- **GraphQL entry point**: `app/gql/main.go` - GraphQL server startup
+- **REST handlers**: `app/rest/` - REST endpoints and routing
+- **gRPC server**: `app/proto/identity/` - generated protobuf code and the `Identity` service
+- **GraphQL server**: `app/gql/graph/` - gqlgen schema, resolvers and HTTP server
+- **REST server layer**: `app/server/` - HTTP server configuration and lifecycle management
+- **Business logic**: `business/` - login/token management, password hashing, admin bootstrap
+- **Database layer**: `business/store/` - data access, connection, claims and migrations
+- **Foundation**: `foundation/` - shared middleware (auth, `RequireRole`), crypto, CORS, logging
+- **Mocks**: `app/mocks/` - generated mocks for the `Store`/`Authenticator` interfaces
 
 ### Key Features
 - User registration and authentication
-- JWT token generation and validation
-- Password hashing and validation
-- Database migrations
-- CORS support
+- JWT generation and validation (RSA RS256)
+- Role-based access control (`admin` / `user`) via a `RequireRole` middleware
+- Admin bootstrap on startup from `ADMIN_EMAIL` / `ADMIN_PASSWORD`
+- Token reuse/refresh backed by a `login_tokens` table
+- Password hashing with bcrypt
+- Database migrations (run automatically on startup)
+- CORS support (HTTPS-only origins by default)
 - Health check endpoints (liveness/readiness)
-- Postgres database integration
+- PostgreSQL integration
+- Three transports over one core: REST, gRPC, GraphQL
 
 ## Technology Stack
-- **Language**: Go 1.24
-- **Database**: Postgres
-- **Authentication**: JWT tokens with RSA key pairs
+- **Language**: Go 1.25
+- **Database**: PostgreSQL (`database/sql` + `jackc/pgx/v5` stdlib driver)
+- **Authentication**: JWT with RSA key pairs (RS256)
 - **HTTP Router**: go-chi/chi/v5
-- **Migrations**: golang-migrate/migrate
-- **Documentation**: Swagger/OpenAPI (swaggo/swag)
-- **Deployment**: Docker + Kubernetes/Helm
+- **gRPC**: google.golang.org/grpc + protobuf
+- **GraphQL**: 99designs/gqlgen + vektah/gqlparser
+- **Migrations**: golang-migrate/migrate v4
+- **Observability**: OpenTelemetry (`otelhttp` instrumentation)
+- **Documentation**: Swagger/OpenAPI (swaggo/swag) for REST, SpectaQL for GraphQL
+- **Deployment**: Docker (multi-platform buildx) + Kubernetes/Helm
 
 ## API Endpoints
 
@@ -141,11 +156,32 @@ Every error is returned as `foundation.Response`:
 `Token-error`, `Key-not-found`, `unauthorised`, `user-do-not-exist`. A non-admin calling `/admin/*`
 gets `403` with `error-code` `unauthorised`.
 
+### gRPC service (`Identity`)
+
+Defined in `app/proto/identity/identity.proto` and served on `GRPC_PORT`:
+- `Login(LoginRequest) returns (LoginResponse)`
+- `Me(UserRequest) returns (UserResponse)` — authentication comes from gRPC metadata (the `authorization` key), not an HTTP header
+
+### GraphQL API
+
+Schema at `app/gql/graph/schema.graphqls`, served on `GRAPHQL_PORT` (`/graphql`, with a playground at `/`):
+- **Queries**: `me`, `getUserRole`, `listUsersByRole`, `listUsers`
+- **Mutations**: `Login`, `Register`, `createUser`, `assignRole`, `userActivation`, `updateUser`
+
+`Login` and `Register` are public; every other operation requires a bearer token, and the admin
+operations additionally require the `admin` role.
+
+```graphql
+mutation Login($input: LoginInput!) { Login(input: $input) { status accessToken expiry tokenType lastRefresh tokenTTL } }
+```
+
 ## Configuration
 
 | Variable | Default | Description |
 |---|---|---|
-| `REST_PORT` | none (image: `8090`) | Port of the REST server |
+| `REST_PORT` | none (image: `8090`) | Port of the REST server (`app/main.go`) |
+| `GRPC_PORT` | none | Port of the gRPC server (`app/proto/main.go`) |
+| `GRAPHQL_PORT` | none | Port of the GraphQL server (`app/gql/main.go`) |
 | `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DATABASE` | none | Postgres connection |
 | `POSTGRES_SSLMODE` | `disable` | Postgres SSL mode (`disable`, `require`, `verify-full`, …) |
 | `MIGRATION_PATH` | none (image: `/home/webuser/migrations`) | Folder with the SQL migrations |
@@ -160,6 +196,8 @@ To Run the service locally we need .env file set with the following values:
 
 ```bash
 REST_PORT="8090"
+GRPC_PORT="8011"
+GRAPHQL_PORT="8097"
 ENV="dev"
 POSTGRES_DATABASE="identity"
 POSTGRES_USERNAME="username"
@@ -178,6 +216,14 @@ ADMIN_EMAIL="admin@example.com"
 ADMIN_PASSWORD="change-me"
 ```
 
+### Running locally
+
+Database migrations run automatically on startup. Export the environment (`source .env`) and start a
+transport:
+- REST: `go run app/main.go`
+- gRPC: `go run app/proto/main.go`
+- GraphQL: `go run app/gql/main.go`
+
 ## Docker image
 The root `Dockerfile` builds the REST server (`app/main.go`), exposes `8090` and expects the key pair
 mounted at `/var/keys/` (e.g. from a Kubernetes Secret with `private.pem` and `public.pem`). The container
@@ -188,10 +234,6 @@ CI (`.github/workflows/docker-publish.yml`) pushes `linux/amd64` and `linux/arm6
 `public.ecr.aws/riyadennis/identity-server` using GitHub OIDC
 (`arn:aws:iam::328411615730:role/github-actions-ecr`), tagged `latest` (default branch), the git tag and
 `sha-<short>`. The GraphQL and gRPC images are still pushed to Docker Hub on version tags.
-### Login Mutation example
-```
-mutation Login($input: LoginInput!) { Login(input: $input) { status accessToken expiry tokenType lastRefresh tokenTTL } }
-```
 
 ## GraphQL API Documentation
 
