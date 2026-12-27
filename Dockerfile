@@ -1,4 +1,6 @@
-FROM golang:1.26 AS builder
+# Keep in sync with the `go` directive in go.mod (must be >= that version).
+ARG GO_VERSION=1.26
+FROM golang:${GO_VERSION} AS builder
 WORKDIR /identity
 
 # Download modules first so they are cached until go.mod/go.sum change.
