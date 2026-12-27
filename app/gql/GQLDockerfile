@@ -1,4 +1,6 @@
-FROM golang:1.25 as builder
+# Keep in sync with the `go` directive in go.mod (must be >= that version).
+ARG GO_VERSION=1.26
+FROM golang:${GO_VERSION} AS builder
 WORKDIR /identity
 # Copy local code to the container image.
 COPY  .  ./
