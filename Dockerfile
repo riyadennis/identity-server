@@ -1,4 +1,4 @@
-FROM golang:1.25 AS builder
+FROM golang:1.26 AS builder
 WORKDIR /identity
 
 # Download modules first so they are cached until go.mod/go.sum change.
