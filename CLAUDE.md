@@ -35,7 +35,7 @@ architecture separating business logic, storage, and transport layers.
 - Three transports over one core: REST, gRPC, GraphQL
 
 ## Technology Stack
-- **Language**: Go 1.25
+- **Language**: Go 1.26
 - **Database**: PostgreSQL (via `database/sql` + `jackc/pgx/v5` stdlib driver)
 - **Authentication**: JWT tokens with RSA key pairs (RS256)
 - **HTTP Router**: go-chi/chi/v5
