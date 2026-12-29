@@ -28,6 +28,7 @@ exclude:
     - app/main\.go$                # REST entry point
     - app/proto/main\.go$          # gRPC entry point
     - app/gql/main\.go$            # GraphQL entry point
+    - app/gql/integration/         # godog black-box suite (no unit-testable logic)
     - docs/                        # swagger generated docs
 
 # Per-file threshold overrides. SetUpPostgres and Migrate open a real database

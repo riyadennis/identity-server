@@ -197,6 +197,15 @@ ALLOWED_ORIGINS="http://localhost:3000"
   - GraphQL resolver tests: `app/gql/graph/*_test.go`
   - Store/claims tests: `business/store/*_test.go`
   - Validation tests: `business/validation/validate_test.go`
+  - GraphQL integration (godog/BDD): `app/gql/integration/` — boots the GraphQL
+    server in-process against a throwaway Postgres (`gnomock`) and drives it over
+    HTTP. `user.feature` covers Register → Login → `me`; `admin.feature` covers
+    admin `listUsers`/`listUsersByRole` (incl. role filtering and a non-admin
+    forbidden case), seeding an admin via `BootstrapAdmin`. Run with
+    `make integration-test`; also runs
+    under `go test ./...`. Requires a running Docker daemon — the suite
+    auto-detects the socket (including Docker Desktop on macOS) and skips
+    cleanly if Docker is unavailable. Excluded from the coverage set.
 
 ### API Collections
 - `bruno/` - Bruno collections for the REST and GraphQL APIs
