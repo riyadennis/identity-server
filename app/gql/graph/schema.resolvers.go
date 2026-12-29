@@ -223,7 +223,9 @@ func (r *queryResolver) ListUsersByRole(ctx context.Context, role model.Role) ([
 		return nil, err
 	}
 
-	users, err := r.Store.ListByRole(ctx, role.String())
+	// roles are stored lower case ("admin"/"user"), so normalise the enum value
+	// before querying — mirroring AssignRole.
+	users, err := r.Store.ListByRole(ctx, store.NormaliseRole(role.String()))
 	if err != nil {
 		return nil, fmt.Errorf("failed to list users by role: %w", err)
 	}

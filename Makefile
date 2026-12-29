@@ -45,8 +45,14 @@ exportEnv:
 install-go-test-coverage:
 	go install github.com/vladopajic/go-test-coverage/v2@latest
 
+# integration-test runs the godog BDD suite against the GraphQL transport.
+# It boots an in-process server backed by a throwaway Postgres container
+# (gnomock), so Docker must be running. The suite also runs under `go test ./...`.
+integration-test:
+	go test ./app/gql/integration/... -v
+
 check-coverage: install-go-test-coverage
-	go test ./... -coverprofile=./cover.out -covermode=atomic -coverpkg=$$(go list ./... | grep -v -E '(generated|docs|app/proto$$|app/gql$$|app/mocks|app/gql/graph/model)' | tr '\n' ',')
+	go test ./... -coverprofile=./cover.out -covermode=atomic -coverpkg=$$(go list ./... | grep -v -E '(generated|docs|app/proto$$|app/gql$$|app/mocks|app/gql/graph/model|app/gql/integration)' | tr '\n' ',')
 	${GOBIN}/go-test-coverage --config=testcoverage.yaml
 
 docs-fmt:

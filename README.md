@@ -1,5 +1,5 @@
 # identity-server
-![Coverage](https://img.shields.io/badge/Coverage-78.9%25-brightgreen)
+![Coverage](https://img.shields.io/badge/Coverage-79.4%25-brightgreen)
 
 ## Project Overview
 A Go-based identity management server providing user registration, authentication, role-based access
