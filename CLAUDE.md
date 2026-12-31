@@ -398,3 +398,9 @@ Five canonical triage roles mapped 1:1 to GitHub label strings. See `docs/agents
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root (created lazily by `/domain-modeling`). See `docs/agents/domain.md`.
+
+Architecture Decision Records live in `docs/adr/` (`docs/adr/README.md` has the
+conventions and index; `0000-template.md` is the template). Read ADRs that touch
+the area you're about to change, and record new architecturally significant
+decisions as an ADR in the same PR. Keep the rationale in the ADR and the rule in
+this file.
