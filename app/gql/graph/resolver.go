@@ -1,7 +1,7 @@
 package graph
 
 import (
-	"github.com/riyadennis/identity-server/business/store"
+	"github.com/riyadennis/identity-server/internal/business/store"
 	"github.com/sirupsen/logrus"
 )
 

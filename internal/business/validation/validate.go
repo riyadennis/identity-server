@@ -8,7 +8,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/riyadennis/identity-server/business/store"
+	"github.com/riyadennis/identity-server/internal/business/store"
 )
 
 var (

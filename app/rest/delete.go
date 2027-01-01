@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/riyadennis/identity-server/foundation"
+	"github.com/riyadennis/identity-server/internal/foundation"
 )
 
 var (

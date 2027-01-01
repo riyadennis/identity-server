@@ -35,9 +35,9 @@ shared `validation.ValidateToken` → `business.Helper` → `Store` → PostgreS
 - **gRPC server**: `app/proto/identity/` - generated protobuf code and the `Identity` service
 - **GraphQL server**: `app/gql/graph/` - gqlgen schema, resolvers and HTTP server
 - **REST server layer**: `app/server/` - HTTP server configuration and lifecycle management
-- **Business logic**: `business/` - login/token management, password hashing, admin bootstrap
-- **Database layer**: `business/store/` - data access, connection, claims and migrations
-- **Foundation**: `foundation/` - shared middleware (auth, `RequireRole`), crypto, CORS, logging
+- **Business logic**: `internal/business/` - login/token management, password hashing, admin bootstrap
+- **Database layer**: `internal/business/store/` - data access, connection, claims and migrations
+- **Foundation**: `internal/foundation/` - shared middleware (auth, `RequireRole`), crypto, CORS, logging
 - **Mocks**: `app/mocks/` - generated mocks for the `Store`/`Authenticator` interfaces
 
 ### Key Features

@@ -8,11 +8,11 @@ import (
 	"os"
 	"time"
 
-	"github.com/riyadennis/identity-server/business/validation"
-	"github.com/riyadennis/identity-server/foundation"
+	"github.com/riyadennis/identity-server/internal/business/validation"
+	"github.com/riyadennis/identity-server/internal/foundation"
 	"github.com/sirupsen/logrus"
 
-	"github.com/riyadennis/identity-server/business/store"
+	"github.com/riyadennis/identity-server/internal/business/store"
 )
 
 type Helper struct {

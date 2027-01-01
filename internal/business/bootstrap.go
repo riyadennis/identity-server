@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/riyadennis/identity-server/business/store"
-	"github.com/riyadennis/identity-server/business/validation"
+	"github.com/riyadennis/identity-server/internal/business/store"
+	"github.com/riyadennis/identity-server/internal/business/validation"
 )
 
 const (

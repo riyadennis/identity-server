@@ -16,12 +16,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/riyadennis/identity-server/app/mocks"
-	"github.com/riyadennis/identity-server/business/store"
-	"github.com/riyadennis/identity-server/foundation"
-	"github.com/riyadennis/identity-server/foundation/middleware"
+	"github.com/riyadennis/identity-server/internal/business/store"
+	"github.com/riyadennis/identity-server/internal/foundation"
+	"github.com/riyadennis/identity-server/internal/foundation/middleware"
 )
 
-const testKeyPath = "../../business/validation/testdata/"
+const testKeyPath = "../../internal/business/validation/testdata/"
 
 func testTokenConfig() *store.TokenConfig {
 	return &store.TokenConfig{

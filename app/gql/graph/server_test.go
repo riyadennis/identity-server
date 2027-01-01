@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/riyadennis/identity-server/app/mocks"
-	"github.com/riyadennis/identity-server/business/store"
-	"github.com/riyadennis/identity-server/business/validation"
-	"github.com/riyadennis/identity-server/foundation/middleware"
+	"github.com/riyadennis/identity-server/internal/business/store"
+	"github.com/riyadennis/identity-server/internal/business/validation"
+	"github.com/riyadennis/identity-server/internal/foundation/middleware"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

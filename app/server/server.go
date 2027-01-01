@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/riyadennis/identity-server/app/rest"
-	"github.com/riyadennis/identity-server/business/store"
-	"github.com/riyadennis/identity-server/foundation"
+	"github.com/riyadennis/identity-server/internal/business/store"
+	"github.com/riyadennis/identity-server/internal/foundation"
 	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc"
 )

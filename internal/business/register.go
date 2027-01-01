@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/riyadennis/identity-server/business/store"
-	"github.com/riyadennis/identity-server/business/validation"
+	"github.com/riyadennis/identity-server/internal/business/store"
+	"github.com/riyadennis/identity-server/internal/business/validation"
 )
 
 var (

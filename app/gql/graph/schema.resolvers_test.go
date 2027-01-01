@@ -8,9 +8,9 @@ import (
 	jwt "github.com/golang-jwt/jwt/v5"
 	"github.com/riyadennis/identity-server/app/gql/graph/model"
 	"github.com/riyadennis/identity-server/app/mocks"
-	"github.com/riyadennis/identity-server/business/store"
-	"github.com/riyadennis/identity-server/business/validation"
-	"github.com/riyadennis/identity-server/foundation/middleware"
+	"github.com/riyadennis/identity-server/internal/business/store"
+	"github.com/riyadennis/identity-server/internal/business/validation"
+	"github.com/riyadennis/identity-server/internal/foundation/middleware"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -27,7 +27,7 @@ func newResolver(st store.Store, au store.Authenticator, tc *store.TokenConfig) 
 
 func tokenConfig() *store.TokenConfig {
 	return &store.TokenConfig{
-		KeyPath:        "../../../business/validation/testdata/",
+		KeyPath:        "../../../internal/business/validation/testdata/",
 		PrivateKeyName: "test_private.pem",
 		PublicKeyName:  "test_public.pem",
 		Issuer:         "test",

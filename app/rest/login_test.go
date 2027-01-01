@@ -15,8 +15,8 @@ import (
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/riyadennis/identity-server/business/store"
-	"github.com/riyadennis/identity-server/foundation"
+	"github.com/riyadennis/identity-server/internal/business/store"
+	"github.com/riyadennis/identity-server/internal/foundation"
 )
 
 const (
@@ -124,7 +124,7 @@ func TestLoginAuthenticationKeyFound(t *testing.T) {
 	}, &mocks.Authenticator{ReturnVal: true},
 		&store.TokenConfig{
 			Issuer:         "TEST",
-			KeyPath:        "../../business/validation/testdata/",
+			KeyPath:        "../../internal/business/validation/testdata/",
 			PrivateKeyName: "test_private.pem",
 			PublicKeyName:  "test_public.pem",
 		}, logger)

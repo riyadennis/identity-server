@@ -45,3 +45,4 @@ overriding (per `docs/agents/domain.md`):
 | [0005](0005-omit-realip-middleware.md) | Omit chi's RealIP middleware | Accepted |
 | [0006](0006-https-only-cors-default.md) | Restrict CORS to HTTPS origins by default | Accepted |
 | [0007](0007-migrations-run-on-startup.md) | Run database migrations automatically on startup | Accepted |
+| [0008](0008-internal-package-boundary.md) | Seal the private core behind an `internal/` package | Accepted |
