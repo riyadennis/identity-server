@@ -11,8 +11,8 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/riyadennis/identity-server/app/proto/identity"
 
-	"github.com/riyadennis/identity-server/business/store"
-	"github.com/riyadennis/identity-server/foundation"
+	"github.com/riyadennis/identity-server/internal/business/store"
+	"github.com/riyadennis/identity-server/internal/foundation"
 )
 
 func main() {

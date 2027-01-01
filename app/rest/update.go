@@ -6,9 +6,9 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/riyadennis/identity-server/business/store"
-	"github.com/riyadennis/identity-server/foundation"
-	"github.com/riyadennis/identity-server/foundation/middleware"
+	"github.com/riyadennis/identity-server/internal/business/store"
+	"github.com/riyadennis/identity-server/internal/foundation"
+	"github.com/riyadennis/identity-server/internal/foundation/middleware"
 )
 
 var (

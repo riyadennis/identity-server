@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/riyadennis/identity-server/business/store"
-	"github.com/riyadennis/identity-server/foundation"
+	"github.com/riyadennis/identity-server/internal/business/store"
+	"github.com/riyadennis/identity-server/internal/foundation"
 )
 
 // @Router			/liveness [get].

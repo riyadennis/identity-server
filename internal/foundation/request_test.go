@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/riyadennis/identity-server/business/store"
+	"github.com/riyadennis/identity-server/internal/business/store"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

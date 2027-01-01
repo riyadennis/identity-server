@@ -11,11 +11,11 @@ import (
 	"time"
 
 	"github.com/riyadennis/identity-server/app/mocks"
-	"github.com/riyadennis/identity-server/foundation"
+	"github.com/riyadennis/identity-server/internal/foundation"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/riyadennis/identity-server/business/store"
+	"github.com/riyadennis/identity-server/internal/business/store"
 )
 
 func setupTestRouter(s store.Store, a store.Authenticator) http.Handler {

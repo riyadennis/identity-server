@@ -16,9 +16,9 @@ architecture separating business logic, storage, and transport layers.
 - **gRPC Server**: `app/proto/identity/` - generated protobuf code and the gRPC `Identity` service
 - **GraphQL Server**: `app/gql/graph/` - gqlgen schema, resolvers, and HTTP server
 - **REST Server Layer**: `app/server/` - HTTP server configuration and lifecycle management
-- **Business Logic**: `business/` - login/token management, password hashing, admin bootstrap
-- **Database Layer**: `business/store/` - data access, connection management, claims, and migrations
-- **Foundation**: `foundation/` - shared utilities, middleware, crypto, logging, CORS
+- **Business Logic**: `internal/business/` - login/token management, password hashing, admin bootstrap
+- **Database Layer**: `internal/business/store/` - data access, connection management, claims, and migrations
+- **Foundation**: `internal/foundation/` - shared utilities, middleware, crypto, logging, CORS
 - **Mocks**: `app/mocks/` - generated mocks for the `Store`/`Authenticator` interfaces
 
 ### Key Features
@@ -195,8 +195,8 @@ ALLOWED_ORIGINS="http://localhost:3000"
   - REST handler tests: `app/rest/*_test.go`
   - gRPC server tests: `app/proto/identity/*_test.go`
   - GraphQL resolver tests: `app/gql/graph/*_test.go`
-  - Store/claims tests: `business/store/*_test.go`
-  - Validation tests: `business/validation/validate_test.go`
+  - Store/claims tests: `internal/business/store/*_test.go`
+  - Validation tests: `internal/business/validation/validate_test.go`
   - GraphQL integration (godog/BDD): `app/gql/integration/` — boots the GraphQL
     server in-process against a throwaway Postgres (`gnomock`) and drives it over
     HTTP. `user.feature` covers Register → Login → `me`; `admin.feature` covers
@@ -258,19 +258,20 @@ make docs-generate-proto   # protoc doc for the gRPC service
 │   │   ├── main.go
 │   │   └── graph/         # schema.graphqls, resolvers, generated code, GraphQL server
 │   └── mocks/             # generated interface mocks
-├── business/              # Business logic layer
-│   ├── bootstrap.go       # admin bootstrap
-│   ├── login.go           # login + token management
-│   ├── password.go        # bcrypt hashing
-│   ├── store/             # data access, connection, claims, migrations
-│   └── validation/        # input validation
-├── foundation/            # Shared utilities
-│   ├── middleware/        # auth + RequireRole middleware
-│   ├── keys.go           # RSA key generation
-│   ├── cors.go           # CORS origin handling
-│   ├── logging.go        # logrus logger
-│   ├── request.go        # request utilities
-│   └── response.go       # response utilities
+├── internal/              # Private core — not importable outside this module (ADR-0008)
+│   ├── business/          # Business logic layer
+│   │   ├── bootstrap.go   # admin bootstrap
+│   │   ├── login.go       # login + token management
+│   │   ├── password.go    # bcrypt hashing
+│   │   ├── store/         # data access, connection, claims, migrations
+│   │   └── validation/    # input validation
+│   └── foundation/        # Shared utilities
+│       ├── middleware/    # auth + RequireRole middleware
+│       ├── keys.go        # RSA key generation
+│       ├── cors.go        # CORS origin handling
+│       ├── logging.go     # logrus logger
+│       ├── request.go     # request utilities
+│       └── response.go    # response utilities
 ├── docs/                 # Swagger documentation (auto-generated)
 ├── migrations/            # Database migration files (000001..000007)
 ├── bruno/                # Bruno API collections (REST + GraphQL)
@@ -295,9 +296,9 @@ make docs-generate-proto   # protoc doc for the gRPC service
 5. Protected endpoints validate the JWT with the RSA public key; admin endpoints additionally require the `admin` role
 
 ### Role-Based Access Control
-- Roles are `admin` and `user` (`business/store/claims.go`); the DB default is `user`
+- Roles are `admin` and `user` (`internal/business/store/claims.go`); the DB default is `user`
 - `NormaliseRole` maps stored/GraphQL values (`ADMIN`/`USER`) to claim values case-insensitively
-- `foundation/middleware.RequireRole(store.RoleAdmin)` guards the `/admin` route group
+- `internal/foundation/middleware.RequireRole(store.RoleAdmin)` guards the `/admin` route group
 - On startup `business.BootstrapAdmin` creates an active admin from `ADMIN_EMAIL`/`ADMIN_PASSWORD` if absent
 
 ### Routing Architecture (REST)

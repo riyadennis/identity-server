@@ -13,9 +13,9 @@ import (
 
 	"github.com/riyadennis/identity-server/app/gql/graph/generated"
 	"github.com/riyadennis/identity-server/app/gql/graph/model"
-	"github.com/riyadennis/identity-server/business"
-	"github.com/riyadennis/identity-server/business/store"
-	"github.com/riyadennis/identity-server/foundation/middleware"
+	"github.com/riyadennis/identity-server/internal/business"
+	"github.com/riyadennis/identity-server/internal/business/store"
+	"github.com/riyadennis/identity-server/internal/foundation/middleware"
 )
 
 // Login is the resolver for the Login field.

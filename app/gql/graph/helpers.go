@@ -4,8 +4,8 @@ import (
 	"context"
 
 	"github.com/riyadennis/identity-server/app/gql/graph/model"
-	"github.com/riyadennis/identity-server/business"
-	"github.com/riyadennis/identity-server/business/store"
+	"github.com/riyadennis/identity-server/internal/business"
+	"github.com/riyadennis/identity-server/internal/business/store"
 )
 
 func (r *mutationResolver) insertUser(ctx context.Context, input model.RegisterInput, createdBy string) (*model.RegisterResponse, error) {

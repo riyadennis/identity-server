@@ -10,7 +10,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/riyadennis/identity-server/app/mocks"
-	"github.com/riyadennis/identity-server/business/store"
+	"github.com/riyadennis/identity-server/internal/business/store"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"google.golang.org/grpc/metadata"
@@ -168,7 +168,7 @@ func testTokenConfig() *store.TokenConfig {
 	return &store.TokenConfig{
 		Issuer:         "test-issuer",
 		Audience:       "pbac",
-		KeyPath:        "../../../business/validation/testdata/",
+		KeyPath:        "../../../internal/business/validation/testdata/",
 		PrivateKeyName: "test_private.pem",
 		PublicKeyName:  "test_public.pem",
 		TokenTTL:       time.Hour,

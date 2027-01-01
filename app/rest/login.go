@@ -5,9 +5,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/riyadennis/identity-server/business"
-	"github.com/riyadennis/identity-server/business/validation"
-	"github.com/riyadennis/identity-server/foundation"
+	"github.com/riyadennis/identity-server/internal/business"
+	"github.com/riyadennis/identity-server/internal/business/validation"
+	"github.com/riyadennis/identity-server/internal/foundation"
 )
 
 var errTokenGeneration = errors.New("key not found")
